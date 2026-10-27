@@ -1,44 +1,39 @@
 # Simplified prototype: check run
 
-Run on 27 October 2026 at 08:50 against the live system.
-Every button on the page was clicked in order by `backend/system-test/prototype-check.mjs`; this is what each step showed.
+Run on 27 October 2026 at 09:10: tender `ZPPA/MOH/2026/DEYJV`, contract `AWD-CA0507`.
+The prototype was used page by page as a presenter would (`backend/system-test/prototype-check.mjs`).
 
-| Step | Button | Result shown |
-|---|---|---|
-| 1 | Try a wrong password | REFUSED Wrong password: Refused (401): Email or password is incorrect. Repeated failures lock the account and are written to the audit log. |
-| 1 | A bidder tries to open the user list | REFUSED Refused (403): Your role does not allow this action. Only the administrator can manage users. |
-| 2 | Company with an expired tax clearance | REFUSED PACRA 120260000105, TPIN 1000000105: Refused (422): Registration could not be verified. The ZRA tax clearance expired on 30 June 2026. |
-| 2 | Company removed from PACRA | REFUSED PACRA 120260000104, TPIN 1000000104: Refused (422): Registration could not be verified. PACRA lists Delta Construction Limited as deregistered. |
-| 2 | Company already registered | REFUSED PACRA 120260000101, TPIN 1000000101: Refused (409): Alpha Computers Limited is already registered. Ask your company's existing user to contact the system administrator for another account. |
-| 3 | Publish the tender | OK Tender ZPPA/MOH/2026/PBQO4B is on the ledger. Document hash (SHA-256) af93b2afcea79771535c5d4f… · IPFS bafkreifpsozk7tvhs5y… Transaction 47bb29539a843b80… in block 2425, endorsed by ZPPA and the Office of the Auditor General. Closes 27 Oct 2026, 08:50. |
-| 3 | Check the genuine document | OK Genuine document: matches the ledger. Its hash is af93b2afcea79771535c5d4f…. |
-| 3 | Check a copy with 30 days changed to 60 | NO MATCH Altered copy: does NOT match the ledger. Its hash is 5bd886820fc4e4f51f9ed267…. |
-| 4 | Alpha Computers bids | OK Alpha Computers's bid BID-A99DF90A is sealed (bidder code SUP-FS9373). Only the encrypted file's hash is on the ledger: baa9a62ffa7543d91f825cdc… · block 2426. Signed receipt issued by gateway@zppa.example.com. |
-| 4 | Bravo Tech bids | OK Bravo Tech's bid BID-B82ECC62 is sealed (bidder code SUP-R3NTAQ). Only the encrypted file's hash is on the ledger: 8762c5be1a635d247100934d… · block 2427. Signed receipt issued by gateway@zppa.example.com. |
-| 4 | Check Alpha's receipt | OK Alpha's receipt: signature valid. |
-| 4 | Check a forged receipt | OK Receipt with the submission time changed: signature NOT valid, so the forgery is detected. |
-| 5 | Officer appoints the committee | OK Committee appointed: Chanda Mwape and Joseph Tembo. Opening needs both of their approvals on the ledger. |
-| 5 | Try to open now | REFUSED Opening now: Refused (409): Opening needs 2 committee approvals on the ledger; it has 0. |
-| 4 | After closing: Bravo tries another bid | REFUSED Late bid: Refused (409): bidding for tender ZPPA/MOH/2026/PBQO4B closed at 2026-10-27T06:50:23Z The chaincode refuses it using the transaction time, not the server's clock. |
-| 5 | Member 1 approves opening | OK Member 1 approved opening, signed with their own ledger identity (block 2428). |
-| 5 | Member 2 approves opening | OK Member 2 approved opening, signed with their own ledger identity (block 2429). |
-| 5 | Open the bids | OK Bids opened. Each was checked against its hash on the ledger: BID-A99DF90A matches its ledger hash BID-B82ECC62 matches its ledger hash |
-| 5 | Committee records prices and scores | OK Bid Technical Price score Combined BID-A99DF90A top-ranked 79 100 85.3 BID-B82ECC62 75 93.91 80.67 |
-| 5 | Recommend the other bid without a reason | REFUSED Choosing the lower-ranked bid without a reason: Refused (400): This departs from the recommended bid (BID-A99DF90A). Write a justification of at least 50 characters. |
-| 5 | Recommend the top-ranked bid | OK Recommended BID-A99DF90A. Evaluation report hash 47c4ca37a65f9bb078386991… (it goes on the ledger with the award). |
-| 6 | Officer awards the contract | ALERT The AI scored this award 100: alert ALT-2E581219 raised, so payments on this contract are held until a regulator decides (see steps 7 and 8). |
-| 6 | Officer signs the contract (2 milestones) | OK Contract signed: its hash 2e91fbcb99ab09de683e5a23… and the payment schedule are on the ledger. MS-1: Delivery of 40 laptops, K27,000.00 MS-2: Installation and training, K27,000.00 |
-| 6 | Inspector certifies milestone 1 | ALERT Milestone 1 certified; the certificate's hash 684ce901fbc3e5ff1d9b31c9… is on the ledger. Payment: HELD tender ZPPA/MOH/2026/PBQO4B is flagged as high risk (alert ALT-2E581219, score 100, OPEN); payment is held until a regulator clears or decides to monitor it |
-| 7 | Show the AI's score and reasons | ALERT Alert ALT-2E581219 on the tender: score 100 (model risk-1.0.0). Why: • This supplier has won 100% of this buyer's awards. • The supplier has won 10 government awards. • Awarded at 90% of the estimate. • Unusual combination of details compared with other ZPPA tenders (more unusual than 99.9% of |
-| 8 | Regulator decides "monitor" | OK Decision "monitor" recorded; its hash 0514cc14cdcd80b134cdd540… is signed on the ledger with the regulator's own identity. |
-| 8 | Officer retries the held payment | OK Paid through IFMIS: IFMIS-2026-000008, recorded on the ledger. |
-| 8 | Show the full history | OK ZPPA/MOH/2026/PBQO4B: 15 recorded steps, read from the ledger 27 Oct 2026, 08:48 Tender published 47bb29539a84… 27 Oct 2026, 08:48 Sealed bid submitted e6ab932940b1… 27 Oct 2026, 08:48 Sealed bid submitted 9a8fc446c949… 27 Oct 2026, 08:50 Committee member approved opening 90c8fb55e6e9… 27 Oct 202 |
-| 9 | Search as the public | OK Found without signing in: 1 tender, 1 contract, 1 payment. Contract AWD-070153 to Alpha Computers Limited for K54,000.00, 1 of 2 milestones paid Payment K27,000.00 · IFMIS IFMIS-2026-000008 No people's names and no bid contents are published. |
-| 9 | Check the completion certificate | OK Genuine certificate: matches the ledger. |
-| 9 | Check a certificate with 40 changed to 38 | NO MATCH Altered certificate: does NOT match the ledger. |
-| 9 | Download OCDS | OK Downloaded ocds-zmproc-ZPPA-MOH-2026-PBQO4B.json (OCDS 1.1): tender, 1 award, 2 milestones, 1 payment(s). |
-| 10 | Procurement report (PDF) | OK Downloaded the procurement report as PDF (3 KB), built from the ledger and the database just now. |
-| 10 | Payment report (spreadsheet) | OK Downloaded the payments report as a spreadsheet (8 KB), built from the ledger and the database just now. |
-| 10 | Show SMS messages sent | OK SMS messages sent (stand-in gateway): +260971000101: New tender ZPPA/MOH/2026/PATAR3: Supply of 40 laptop computers. Closes 27 Oct 2026, 08:24. +260971000101: Bid BID-B32A65BC for ZPPA/MOH/2026/PATAR3 received 27 Oct 2026, 08:22. Tx fe6fe69ecaef. +260971000101: Awarded: ZPPA/MOH/2026/PATAR3, cont |
+**Result: 30 of 30 checks passed**
 
-Unexpected results: none.
+| Req. | Check | Result | Shown |
+|---|---|---|---|
+| 3.5.1 | Wrong password is refused | PASS | REFUSEDEmail or password is incorrect. |
+| 3.5.1 | Officer logs in with password and code, and sees only the officer's pages | PASS | Tenders, Evaluation, Contracts, Reports, Public records |
+| 3.5.1 | A bidder sees only the bidder's pages | PASS | Tenders, My bids, Public records |
+| 3.5.1 | A bidder opening the Users page address is sent back to their own page | PASS | #/tenders |
+| 3.5.2 | Company with an expired tax clearance is refused | PASS | REFUSEDRegistration could not be verified. The ZRA tax clearance expired on 30 June 2026. |
+| 3.5.3 | Officer publishes a tender: hash, IPFS address and block shown | PASS | OKZPPA/MOH/2026/DEYJV is on the ledger, endorsed by ZPPA and the Office of the Auditor General. Document hash (SHA-256): abdfdb42d8d7a4f7da5d221a742760aab30b167c6a81f00160ba921f5aefcbe4 IPFS: bafkreif |
+| 3.5.4 | alpha submits a sealed bid and gets a signed receipt | PASS | OKBid BID-5CAFC296 is sealed and on the ledger (block 2456). Encrypted file hash: acdde3d6729897e3a5c6e51bbe7eec3c… · bidder code SUP-FS9373 Signed receipt from gateway@zppa.example.com. Check the rec |
+| 3.5.4 | The receipt's signature checks out | PASS | OKThe receipt's signature is valid. |
+| 3.5.4 | A forged copy fails the check | PASS | REFUSEDA copy with the time changed fails the signature check. |
+| 3.5.4 | bravo submits a sealed bid and gets a signed receipt | PASS | OKBid BID-F325BE08 is sealed and on the ledger (block 2457). Encrypted file hash: 66c4e47081d71c57dc8c2320d10e2ceb… · bidder code SUP-R3NTAQ Signed receipt from gateway@zppa.example.com. Check the rec |
+| 3.5.5 | Officer appoints the committee | PASS | two members, no approvals yet |
+| 3.5.5 | Opening before the committee approves is refused | PASS | REFUSEDOpening needs 2 committee approvals on the ledger; it has 0. |
+| 3.5.4 | After closing, the tender is no longer offered for bids | PASS | not in the list |
+| 3.5.5 | Committee member 1 approves opening on the ledger | PASS | 1 of 2 approvals shown |
+| 3.5.5 | Committee member 2 approves opening on the ledger | PASS | 2 of 2 approvals shown |
+| 3.5.5 | The bids open and each matches its ledger hash | PASS | both bids |
+| 3.5.5 | Prices and scores give a 70/30 ranking | PASS | ranking shown |
+| 3.5.5 | Choosing the lower-ranked bid without a reason is refused | PASS | REFUSEDThis departs from the recommended bid (BID-5CAFC296). Write a justification of at least 50 characters. |
+| 3.5.5 | The committee recommends the top-ranked bid | PASS | report hash shown |
+| 3.5.7 | The award is scored by the AI | PASS | ALERTAwarded. The AI scored this award 100: a risk alert was raised, so payments are held until a regulator decides. |
+| 3.5.6 | Officer signs the contract with two milestones | PASS | payment schedule shown |
+| 3.5.6 | Inspector certifies milestone 1; the ledger pays or holds it | PASS | ALERTCertified, but the payment is HELD: tender ZPPA/MOH/2026/DEYJV is flagged as high risk (alert ALT-12B29955, score 100, OPEN); payment is held until a regulator clears or decides to monitor it |
+| 3.5.7 | The alert shows the AI's reasons in plain English | PASS | This supplier has won 100% of this buyer's awards. |
+| 3.5.8 | Regulator records a decision, signed on the ledger | PASS | OKDecision recorded. Its hash b883f92a3f6a02b6d2ba0795… is signed on the ledger with your own identity. |
+| 3.5.6 | After the decision the payment goes through IFMIS | PASS | OKPaid through IFMIS: IFMIS-2026-000010, recorded on the ledger. |
+| 3.5.8 | Regulator sees the full history from the ledger | PASS | Supply of 40 laptop computers · ZPPA/MOH/2026/DEYJV · 15 recorded steps, read from the ledger |
+| 3.5.9 | Anyone finds the tender, contract and payment without logging in | PASS | contract and payment listed |
+| 3.5.9 | Public check of certificate-milestone-1.txt | PASS | OKThis file matches the hash on the ledger. 6b7f078010b873d265a11ca30c3d7985ec1b1572df4940383441418a84072eed |
+| 3.5.9 | Public check of certificate-milestone-1-altered.txt | PASS | NO MATCHThis file does NOT match the ledger: it has been altered. Its hash: 8b521f83598a305310e1fdc608ab1fd6ee6fbfc5c4ff51cb18189d31ace07e90 |
+| 3.5.10 | Regulator downloads the procurement report | PASS | OKProcurement report downloaded (3 KB), built from the ledger and the database just now. |

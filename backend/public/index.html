@@ -3,503 +3,458 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prototype: the ten functional requirements</title>
+<title>Transparent Procurement</title>
 <link rel="icon" href="data:,">
 <style>
   :root { color-scheme: light; }
-  body { background: #fff; color: #000; font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 12px; line-height: 1.4; }
-  section { border-top: 1px solid #999; padding: 8px 0 12px; }
-  button { margin: 2px 4px 2px 0; }
-  .out p { margin: 4px 0; font-size: 14px; }
-  .ok b:first-child { color: green; } .bad b:first-child { color: #b00; } .warn b:first-child { color: #a60; }
-  code, .mono { font-size: 13px; }
-  table { border-collapse: collapse; font-size: 14px; } td, th { border: 1px solid #ccc; padding: 2px 6px; text-align: left; }
+  body { margin: 0; background: #fff; color: #000; font: 15px/1.4 Arial, sans-serif; }
+  header { background: #1e3a8a; color: #fff; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  header b { font-size: 16px; margin-right: 8px; }
+  header a { color: #fff; text-decoration: none; padding: 2px 0; }
+  header a.on { border-bottom: 2px solid #fff; }
+  header .user { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  main { max-width: 960px; margin: 0 auto; padding: 12px 16px 40px; }
+  h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 22px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 6px 0; }
+  td, th { border: 1px solid #ccc; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #f2f2f2; }
+  form p { margin: 6px 0; }
+  label { display: inline-block; min-width: 150px; }
+  .msg { padding: 6px 8px; margin: 8px 0; border: 1px solid #ccc; background: #f7f7f7; white-space: pre-wrap; word-break: break-word; }
+  .msg.ok { border-color: #2e7d32; } .msg.bad { border-color: #c62828; } .msg.warn { border-color: #b45309; }
+  .msg b:first-child { margin-right: 6px; }
+  .muted { color: #555; font-size: 13px; }
+  code { font-size: 13px; }
 </style>
 </head>
 <body>
-<h1>Transparent Procurement prototype</h1>
-<p>The ten functional requirements, run on the live system (Hyperledger Fabric, IPFS, PostgreSQL and the AI service).</p>
-
-<section id="login"><h2>Log in</h2>
-  <p>Each person logs in with a password and the 6-digit code from their authenticator app. Log everyone in before starting.</p>
-  <form id="loginForm">
-    <input type="text" id="signinUser" autocomplete="username" hidden>
-    <label>Person <select id="signinWho"></select></label>
-    <label>Password <input id="signinPw" type="password" autocomplete="current-password" required></label>
-    <span id="codeRow" hidden><label>Code <input id="signinCode" inputmode="numeric" maxlength="6" size="7" autocomplete="one-time-code"></label></span>
-    <button id="signinGo">Next</button>
-  </form>
-  <div id="setupRow" hidden><p>First log-in: scan this with the authenticator app, then enter its code.</p><img id="setupQr" alt="QR code for the authenticator app" width="160" height="160"></div>
-  <p id="signinErr" hidden></p>
-  <p>Logged in: <span id="people">nobody yet</span></p>
-</section>
-  <p><b>Tender:</b> <span id="story">none yet (step 3)</span></p>
-
-  <!-- 3.5.1 -->
-  <section id="s1"><h2>1. User authentication and role management (3.5.1)</h2><div>
-    <p>Everyone signs in with a password and a one-time code from an authenticator app, and each role can use only its own functions.</p>
-    <p><button data-act="wrongPassword">Try a wrong password</button>
-      <button data-act="bidderAdmin">A bidder tries to open the user list</button></p>
-    <div class="out" id="o1"></p>
-  </div></section>
-
-  <!-- 3.5.2 -->
-  <section id="s2"><h2>2. Supplier registration and verification (3.5.2)</h2><div>
-    <p>A company registers with its PACRA number and ZRA TPIN. No account is created unless PACRA confirms the company and ZRA a valid tax clearance.</p>
-    <p><button data-act="reg" data-case="expired">Company with an expired tax clearance</button>
-      <button data-act="reg" data-case="deregistered">Company removed from PACRA</button>
-      <button data-act="reg" data-case="duplicate">Company already registered</button></p>
-    <div class="out" id="o2"></p>
-  </div></section>
-
-  <!-- 3.5.3 -->
-  <section id="s3"><h2>3. Tender publication on the ledger (3.5.3)</h2><div>
-    <p>The officer publishes a tender. Its document goes to IPFS and the document's SHA-256 hash and closing time go on the ledger, so any later change is detected.</p>
-    <p><label>Closes in <select id="closeMins"><option>2</option><option selected>3</option><option>5</option></select> minutes</label>
-      <button data-act="publish">Publish the tender</button></p>
-    <p><button data-act="verifyTender" data-copy="genuine">Check the genuine document</button>
-      <button data-act="verifyTender" data-copy="altered">Check a copy with 30 days changed to 60</button></p>
-    <div class="out" id="o3"></p>
-  </div></section>
-
-  <!-- 3.5.4 -->
-  <section id="s4"><h2>4. Encrypted (sealed) bid submission (3.5.4)</h2><div>
-    <p>Each bid is encrypted with its own AES-256 key before storage; only the encrypted file's hash goes on the ledger. The bidder gets a signed receipt. Bids after the closing time are refused.</p>
-    <p><button data-act="bid" data-who="alpha">Alpha Computers bids</button><button data-act="bid" data-who="bravo">Bravo Tech bids</button>
-      <button data-act="checkReceipt">Check Alpha's receipt</button><button data-act="forgeReceipt">Check a forged receipt</button></p>
-    <p><button data-act="lateBid">After closing: Bravo tries another bid</button></p>
-    <div class="out" id="o4"></p>
-  </div></section>
-
-  <!-- 3.5.5 -->
-  <section id="s5"><h2>5. Bid opening and evaluation (3.5.5)</h2><div>
-    <p>Bids open only after the closing time and with the digital signatures of the committee on the ledger. Each bid is checked against its hash, scored (70% technical, 30% price), and a departure from the ranking needs a written reason.</p>
-    <p><button data-act="appoint">Officer appoints the committee</button><button data-act="openEarly">Try to open now</button></p>
-    <p><button data-act="approve" data-who="m1">Member 1 approves opening</button><button data-act="approve" data-who="m2">Member 2 approves opening</button>
-      <button data-act="openBids">Open the bids</button></p>
-    <p><button data-act="score">Committee records prices and scores</button><button data-act="departNoReason">Recommend the other bid without a reason</button>
-      <button data-act="recommend">Recommend the top-ranked bid</button></p>
-    <div class="out" id="o5"></p>
-  </div></section>
-
-  <!-- 3.5.6 -->
-  <section id="s6"><h2>6. Smart contract award and milestone payment (3.5.6)</h2><div>
-    <p>The award and the signed contract's payment schedule go on the ledger. When the inspector certifies a milestone, the ledger checks it against the terms and, unless the contract is flagged as high risk, payment goes to IFMIS and its reference is recorded.</p>
-    <p><button data-act="award">Officer awards the contract</button><button data-act="sign">Officer signs the contract (2 milestones)</button>
-      <button data-act="certify">Inspector certifies milestone 1</button></p>
-    <div class="out" id="o6"></p>
-  </div></section>
-
-  <!-- 3.5.7 -->
-  <section id="s7"><h2>7. AI risk scoring with explanations (3.5.7)</h2><div>
-    <p>The AI scores each award and contract (supervised model, Isolation Forest and a bidder-network model). A score of 70 or more raises an alert on the ledger, with the main reasons in plain English.</p>
-    <p><button data-act="showRisk">Show the AI's score and reasons</button></p>
-    <div class="out" id="o7"></p>
-  </div></section>
-
-  <!-- 3.5.8 -->
-  <section id="s8"><h2>8. Alert review and audit trail (3.5.8)</h2><div>
-    <p>A regulator records a decision on each alert with a reason; the decision's hash is signed on the ledger. The regulator can see the complete history of any procurement.</p>
-    <label for="reason">Regulator's reason</label><br>
-    <textarea id="reason" rows="2" cols="80">Reviewed the bidders and prices against the estimate; keep watching this supplier.</textarea>
-    <p><button data-act="decide">Regulator decides "monitor"</button><button data-act="retryPay">Officer retries the held payment</button>
-      <button data-act="history">Show the full history</button></p>
-    <div class="out" id="o8"></p>
-  </div></section>
-
-  <!-- 3.5.9 -->
-  <section id="s9"><h2>9. Public verification portal and open data (3.5.9)</h2><div>
-    <p>Anyone, without signing in, can find tenders, contracts and payments, check a document against the ledger, and download the data in the Open Contracting Data Standard (OCDS). No bid contents or personal data are shown.</p>
-    <p><button data-act="publicSearch">Search as the public</button><button data-act="verifyCert" data-copy="genuine">Check the completion certificate</button>
-      <button data-act="verifyCert" data-copy="altered">Check a certificate with 40 changed to 38</button><button data-act="ocds">Download OCDS</button></p>
-    <div class="out" id="o9"></p>
-  </div></section>
-
-  <!-- 3.5.10 -->
-  <section id="s10"><h2>10. Reporting and notifications (3.5.10)</h2><div>
-    <p>Procurement, payment and alert reports in PDF and spreadsheet format, and e-mail and SMS notifications of key events.</p>
-    <p><button data-act="report" data-kind="procurement" data-format="pdf">Procurement report (PDF)</button>
-      <button data-act="report" data-kind="payments" data-format="xlsx">Payment report (spreadsheet)</button>
-      <button data-act="report" data-kind="alerts" data-format="pdf">Alert report (PDF)</button>
-      <button data-act="sms">Show SMS messages sent</button>
-      <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">Open the e-mail inbox</a></p>
-    <div class="out" id="o10"></p>
-  </div></section>
-
-
+<header>
+  <b>Transparent Procurement</b>
+  <nav id="nav"></nav>
+  <div class="user" id="user"></div>
+</header>
+<main id="app"></main>
 
 <script>
 'use strict';
-// ---- People ----------------------------------------------------------------------------------------------------
-const PEOPLE = {
-  officer: ['officer@moh.test', 'Procurement officer (Ministry of Health)'],
-  alpha: ['grace@alpha.test', 'Bidder: Alpha Computers'],
-  bravo: ['peter@bravo.test', 'Bidder: Bravo Tech'],
-  m1: ['member1@moh.test', 'Committee member 1'],
-  m2: ['member2@moh.test', 'Committee member 2'],
-  inspector: ['inspector@moh.test', 'Inspector'],
-  regulator: ['regulator@zppa.test', 'Regulator (ZPPA)'],
-  admin: ['admin@zppa.test', 'Administrator'],
-};
-const KEY = 'prototype.sessions';
-const STATE = 'prototype.story';
-const load = (k, d) => { try { return JSON.parse(sessionStorage.getItem(k)) ?? d; } catch { return d; } };
-const sessions = load(KEY, {});
-const story = load(STATE, {});
-const saveStory = () => { sessionStorage.setItem(STATE, JSON.stringify(story)); showStory(); };
-
-// ---- Sample documents (built in, so no files are needed) ---------------------------------------------------------
-const DOCS = {
-  tender: 'MINISTRY OF HEALTH\nTender for the supply and delivery of 40 laptop computers\nEstimated value: K60,000\nDelivery: Lusaka, within 30 days of contract signature\n',
-  bid: { alpha: 'Bid from Alpha Computers Ltd: 40 laptops, total price K54,000 including VAT. Delivery 21 days.\n',
-         bravo: 'Bid from Bravo Tech Ltd: 40 laptops, total price K57,500 including VAT. Delivery 28 days.\n' },
-  contract: 'CONTRACT for the supply of 40 laptop computers. Two milestones: delivery, then installation and training. Signed for both parties.\n',
-  certificate: 'COMPLETION CERTIFICATE. Milestone 1: 40 laptop computers delivered to the Ministry of Health, Lusaka. Signed: Inspector.\n',
-};
-const altered = { tender: DOCS.tender.replace('30 days', '60 days'), certificate: DOCS.certificate.replace('40 laptop', '38 laptop') };
-
-// ---- Helpers -----------------------------------------------------------------------------------------------------
+// ---- Basics ------------------------------------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
+const app = $('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const short = (h, n = 16) => (h ? `${String(h).slice(0, n)}…` : '–');
 const kwacha = (ngwee) => `K${(Number(ngwee) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })}`;
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lusaka' }) : '–');
-const LABEL = { ok: 'OK', bad: 'NO', warn: 'ALERT' };
-function say(out, tone, html) {
-  const d = document.createElement('p');
-  d.className = `msg ${tone}`;
-  const label = tone === 'bad' && /NOT match/.test(html) ? 'NO MATCH' : /Refused/.test(html) && tone === 'ok' ? 'REFUSED' : LABEL[tone];
-  d.innerHTML = `<b>${label}</b> ${html}`;
-  $(out).prepend(d);
-}
-const need = (cond, text) => { if (!cond) throw new Error(text); };
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'Africa/Lusaka' }) : '–');
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lusaka' });
+const params = () => new URLSearchParams(location.hash.split('?')[1]);
+const ROLE = { OFFICER: 'Procurement officer', SUPPLIER: 'Bidder', COMMITTEE: 'Evaluation committee', INSPECTOR: 'Inspector', REGULATOR: 'Regulator', ADMIN: 'Administrator' };
 
-async function api(path, { method, body, form, as } = {}) {
-  const token = as ? await sessionFor(as) : null;
+/** A result line starting with OK, REFUSED, NO MATCH or ALERT. */
+function note(el, tone, html) {
+  const label = { ok: 'OK', warn: 'ALERT', refused: 'REFUSED', nomatch: 'NO MATCH' }[tone];
+  const d = document.createElement('div');
+  d.className = `msg ${{ refused: 'ok', nomatch: 'bad' }[tone] ?? tone}`;
+  d.innerHTML = `<b>${label}</b>${html}`;
+  $(el).prepend(d);
+}
+const refused = (r) => `${esc(r.error)}${r.data?.problems ? `\n${r.data.problems.map(esc).join('\n')}` : ''}`;
+
+// ---- Sessions: several people can be logged in at once; one is the current user ----------------------------------
+const store = (() => { try { return JSON.parse(sessionStorage.getItem('proto.sessions')) ?? { all: {}, current: null }; } catch { return { all: {}, current: null }; } })();
+const save = () => sessionStorage.setItem('proto.sessions', JSON.stringify(store));
+const me = () => store.all[store.current]?.user ?? null;
+
+async function api(path, { method, body, form, auth = true } = {}) {
+  const token = auth ? store.all[store.current]?.token : null;
   const res = await fetch(`/api${path}`, { method: method ?? (body || form ? 'POST' : 'GET'),
     headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
     body: form ?? (body ? JSON.stringify(body) : undefined) });
-  if (res.status === 401 && as) { delete sessions[as]; saveSessions(); }
+  if (res.status === 401 && token) { delete store.all[store.current]; store.current = Object.keys(store.all)[0] ?? null; save(); }
   const data = (res.headers.get('content-type') ?? '').includes('json') ? await res.json() : await res.blob();
-  return { ok: res.ok, status: res.status, data, error: data?.error ?? `HTTP ${res.status}` };
+  return { ok: res.ok, status: res.status, data, error: data?.error ?? `Error ${res.status}` };
 }
-function upload(path, as, fields, name, text, file) {
-  const form = new FormData();
-  for (const [k, v] of Object.entries(fields)) form.set(k, v);
-  form.set(name, new Blob([text], { type: 'text/plain' }), file);
-  return api(path, { form, as });
+async function download(path, name) {
+  const r = await api(path);
+  if (!r.ok) throw new Error(r.error);
+  const blob = r.data instanceof Blob ? r.data : new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' });
+  Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }).click();
+  return blob;
 }
-const refusal = (r) => `<b>Refused (${r.status})</b>: ${esc(r.error)}${r.data?.problems ? `<br>${r.data.problems.map(esc).join('<br>')}` : ''}`;
 
-// ---- Log in -------------------------------------------------------------------------------------------------------
-function saveSessions() { sessionStorage.setItem(KEY, JSON.stringify(sessions)); showPeople(); }
-function showPeople() {
-  const names = Object.entries(PEOPLE).filter(([k]) => sessions[k]).map(([, [, label]]) => label);
-  $('people').textContent = names.length ? names.join(', ') : 'nobody yet';
-  const next = Object.keys(PEOPLE).find((k) => !sessions[k]);
-  if (next && !step) $('signinWho').value = next;
-  $('signinUser').value = PEOPLE[$('signinWho').value]?.[0] ?? '';
+// ---- Pages for each role (3.5.1: each role sees only its own functions) --------------------------------------------
+const PAGES = {
+  OFFICER: [['tenders', 'Tenders'], ['evaluation', 'Evaluation'], ['contracts', 'Contracts'], ['reports', 'Reports']],
+  SUPPLIER: [['tenders', 'Tenders'], ['mybids', 'My bids']],
+  COMMITTEE: [['evaluation', 'Evaluation']],
+  INSPECTOR: [['contracts', 'Contracts']],
+  REGULATOR: [['alerts', 'Risk alerts'], ['history', 'History'], ['reports', 'Reports']],
+  ADMIN: [['users', 'Users'], ['bidders', 'Bidders'], ['audit', 'Audit log']],
+};
+const home = () => `#/${PAGES[me().role][0][0]}`;
+
+function renderTop(page) {
+  const u = me();
+  const links = u ? [...PAGES[u.role], ['public', 'Public records']] : [['login', 'Log in'], ['register', 'Register'], ['public', 'Public records']];
+  $('nav').innerHTML = links.map(([p, label]) => `<a href="#/${p}" class="${p === page ? 'on' : ''}">${label}</a>`).join(' &nbsp; ');
+  // Everyone logged in, plus the public's view, so the presenter can switch without logging anyone out
+  const people = Object.entries(store.all);
+  $('user').innerHTML = people.length ? `<label for="switch" style="min-width:0">User</label><select id="switch">${people.map(([email, s]) =>
+    `<option value="${esc(email)}" ${email === store.current ? 'selected' : ''}>${esc(s.user.name)} (${ROLE[s.user.role]})</option>`).join('')}
+    <option value="" ${u ? '' : 'selected'}>Public (not logged in)</option></select>
+    <a href="#/login">+ Log in another</a>${u ? ' <a href="#/logout">Log out</a>' : ''}` : '';
+  if ($('switch')) $('switch').onchange = (e) => { store.current = e.target.value || null; save(); location.hash = me() ? home() : '#/public'; };
 }
-function sessionFor(who) {
-  if (sessions[who]) return Promise.resolve(sessions[who].token);
-  $('signinWho').value = who;
-  return Promise.reject(new Error(`Log in as ${PEOPLE[who][1]} first (top of the page).`));
+
+async function route() {
+  const u = me();
+  const page = location.hash.slice(2).split('?')[0] || (u ? PAGES[u.role][0][0] : 'login');
+  const allowed = u ? [...PAGES[u.role].map(([p]) => p), 'public', 'login', 'logout'] : ['login', 'register', 'public'];
+  if (!allowed.includes(page)) { location.hash = u ? home() : '#/login'; return; }
+  renderTop(page);
+  app.innerHTML = '<p class="muted">Loading…</p>';
+  try { await VIEWS[page](); } catch (err) { app.innerHTML = `<div class="msg bad"><b>Error</b>${esc(err.message)}</div>`; }
 }
-let step = null;
-function resetLogin() {
-  step = null;
-  $('signinPw').value = ''; $('signinCode').value = '';
-  $('signinPw').disabled = false; $('signinWho').disabled = false;
-  $('codeRow').hidden = true; $('setupRow').hidden = true; $('signinGo').textContent = 'Next';
-}
-$('signinWho').innerHTML = Object.entries(PEOPLE).map(([k, [email, label]]) => `<option value="${k}">${esc(label)} (${esc(email)})</option>`).join('');
-$('signinWho').addEventListener('change', () => { $('signinUser').value = PEOPLE[$('signinWho').value][0]; });
-$('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const who = $('signinWho').value;
-  const [email] = PEOPLE[who];
-  $('signinErr').hidden = true;
-  try {
-    if (!step) {
-      const r = await api('/auth/login', { body: { email, password: $('signinPw').value } });
-      need(r.ok, r.error);
-      step = r.data;
-      $('signinPw').disabled = true; $('signinWho').disabled = true;
-      $('codeRow').hidden = false; $('signinGo').textContent = 'Log in';
-      if (r.data.next === 'setup') { $('setupRow').hidden = false; $('setupQr').src = r.data.qr; }
-      $('signinCode').focus();
+window.addEventListener('hashchange', route);
+
+// ---- The pages -----------------------------------------------------------------------------------------------------
+const VIEWS = {
+  // 3.5.1 Log in with a password, then the one-time code
+  async login() {
+    app.innerHTML = `<h1>Log in</h1><p>With your email and password, then the 6-digit code from your authenticator app.</p>
+      <form id="f"><p><label for="email">Email</label><input id="email" type="email" autocomplete="username" required size="30"></p>
+      <p><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required size="30"></p>
+      <p id="codeRow" hidden><label for="code">Code</label><input id="code" inputmode="numeric" maxlength="6" size="8" autocomplete="one-time-code"></p>
+      <p id="qrRow" hidden>First log-in: scan this with your authenticator app, then enter its code.<br><img id="qr" alt="QR code for the authenticator app" width="160"></p>
+      <p><button id="go">Next</button></p></form><div id="out"></div>
+      <p class="muted">No account? Suppliers can <a href="#/register">register</a>. Anyone can see the <a href="#/public">public records</a>.</p>`;
+    let step = null;
+    $('email').focus();
+    $('f').onsubmit = async (e) => {
+      e.preventDefault();
+      if (!step) {
+        const r = await api('/auth/login', { body: { email: $('email').value.trim(), password: $('password').value }, auth: false });
+        if (!r.ok) { note('out', 'refused', esc(r.error)); return; }
+        step = r.data;
+        $('email').disabled = true; $('password').disabled = true; $('codeRow').hidden = false; $('go').textContent = 'Log in';
+        if (r.data.next === 'setup') { $('qrRow').hidden = false; $('qr').src = r.data.qr; }
+        $('code').focus();
+        return;
+      }
+      const r = await api(step.next === 'setup' ? '/auth/setup' : '/auth/code', { body: { stepToken: step.stepToken, code: $('code').value.trim() }, auth: false });
+      if (!r.ok) { note('out', 'refused', esc(r.error)); $('code').value = ''; return; }
+      store.all[r.data.user.email] = { token: r.data.token, user: r.data.user };
+      store.current = r.data.user.email;
+      save();
+      location.hash = home();
+    };
+  },
+  async logout() {
+    delete store.all[store.current];
+    store.current = Object.keys(store.all)[0] ?? null;
+    save();
+    location.hash = store.current ? home() : '#/login';
+  },
+
+  // 3.5.2 Registration, checked with PACRA and ZRA
+  async register() {
+    app.innerHTML = `<h1>Register as a bidder</h1><p>Your company is checked with PACRA (registration) and ZRA (tax clearance) before the account is created.</p>
+      <form id="f"><p><label for="pacra">PACRA number</label><input id="pacra" name="pacraNumber" required size="16"></p>
+      <p><label for="tpin">ZRA TPIN</label><input id="tpin" name="tpin" required size="16"></p>
+      <p><label for="rname">Your name</label><input id="rname" name="name" required size="30"></p>
+      <p><label for="remail">Email</label><input id="remail" name="email" type="email" required size="30"></p>
+      <p><label for="rpw">Password</label><input id="rpw" name="password" type="password" minlength="10" required size="30" autocomplete="new-password"></p>
+      <p><button>Register</button></p></form><div id="out"></div>`;
+    $('f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await api('/register/supplier', { body: Object.fromEntries(new FormData(e.target)), auth: false });
+      if (r.ok) note('out', 'ok', `${esc(r.data.companyName)} is registered under the ledger code <code>${esc(r.data.supplierRef)}</code>. You can now log in.`);
+      else note('out', 'refused', refused(r));
+    };
+  },
+
+  // 3.5.3 Officer publishes tenders · 3.5.4 Bidder submits sealed bids
+  async tenders() {
+    const list = (await api('/tenders')).data;
+    const open = list.filter((t) => new Date(t.closingTime) > new Date());
+    if (me().role === 'SUPPLIER') {
+      app.innerHTML = `<h1>Tenders open for bids</h1>
+        <table><tr><th>Reference</th><th>Title</th><th>Closes</th></tr>${open.map((t) => `<tr><td><code>${esc(t.reference)}</code></td><td>${esc(t.title)}</td><td>${when(t.closingTime)}</td></tr>`).join('') || '<tr><td colspan="3">No tenders are open.</td></tr>'}</table>
+        <h2>Submit a sealed bid</h2><p class="muted">Your file is encrypted with its own AES-256 key. Only the encrypted file's hash goes on the ledger.</p>
+        <form id="f"><p><label for="t">Tender</label><select id="t" name="tenderId" required>${open.map((t) => `<option value="${esc(t.reference)}">${esc(t.reference)} · ${esc(t.title)}</option>`).join('')}</select></p>
+        <p><label for="file">Bid document</label><input id="file" name="bid" type="file" required></p>
+        <p><button>Submit sealed bid</button></p></form><div id="out"></div>`;
+      $('f').onsubmit = async (e) => {
+        e.preventDefault();
+        const r = await api('/bids', { form: new FormData(e.target) });
+        if (!r.ok) { note('out', 'refused', refused(r)); return; }
+        const receipt = r.data;
+        note('out', 'ok', `Bid <code>${esc(receipt.bidId)}</code> is sealed and on the ledger (block ${receipt.block}).
+Encrypted file hash: <code>${short(receipt.cipherHash, 32)}</code> · bidder code <code>${esc(receipt.supplierRef)}</code>
+Signed receipt from ${esc(receipt.signer)}. <button id="vr">Check the receipt</button> <button id="fr">Check a forged copy</button>`);
+        $('vr').onclick = async () => { if ((await api('/receipts/verify', { body: receipt })).data.valid) note('out', 'ok', 'The receipt\'s signature is valid.'); };
+        $('fr').onclick = async () => { if (!(await api('/receipts/verify', { body: { ...receipt, submittedAt: '2026-01-01T00:00:00Z' } })).data.valid) note('out', 'refused', 'A copy with the time changed fails the signature check.'); };
+      };
       return;
     }
-    const r = await api(step.next === 'setup' ? '/auth/setup' : '/auth/code', { body: { stepToken: step.stepToken, code: $('signinCode').value.trim() } });
-    need(r.ok, r.error);
-    sessions[who] = { token: r.data.token, user: r.data.user };
-    resetLogin();
-    saveSessions();
-    $('signinPw').focus();
-  } catch (err) {
-    $('signinErr').textContent = err.message; $('signinErr').hidden = false;
-    if (/expired|sign in again/i.test(err.message)) resetLogin();
-  }
-});
-
-// ---- The story so far --------------------------------------------------------------------------------------------
-let timer = null;
-function showStory() {
-  if (!story.ref) { $('story').textContent = 'none yet (step 3)'; return; }
-  const left = Math.round((new Date(story.closing) - Date.now()) / 1000);
-  $('story').innerHTML = `<code>${esc(story.ref)}</code> · ${left > 0 ? `closes in <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>` : '<b>closed</b>: bids can now be opened'}`
-    + `${story.bids ? ` · bids ${Object.keys(story.bids).length}` : ''}${story.awardId ? ` · contract <code>${esc(story.awardId)}</code>` : ''}`
-    + ` · <button data-act="reset" style="font-size:12px;padding:1px 8px">Start again</button>`;
-  clearTimeout(timer);
-  if (left > 0) timer = setTimeout(showStory, 1000);
-}
-const needTender = () => need(story.ref, 'Publish the tender in step 3 first.');
-
-// ---- The steps ---------------------------------------------------------------------------------------------------
-const ACTIONS = {
-  reset() { for (const k of Object.keys(story)) delete story[k]; saveStory(); document.querySelectorAll('.out').forEach((o) => { o.innerHTML = ''; }); },
-
-  // 1 · 3.5.1
-  async wrongPassword() {
-    const r = await api('/auth/login', { body: { email: PEOPLE.officer[0], password: 'not-the-password' } });
-    say('o1', r.ok ? 'bad' : 'ok', r.ok ? 'Unexpected: accepted.' : `Wrong password: ${refusal(r)}<br><span>Repeated failures lock the account and are written to the audit log.</span>`);
-  },
-  async bidderAdmin() {
-    const r = await api('/admin/users', { as: 'alpha' });
-    say('o1', r.ok ? 'bad' : 'ok', r.ok ? 'Unexpected: allowed.' : `${refusal(r)}<br>Only the administrator can manage users.`);
+    app.innerHTML = `<h1>Tenders</h1>
+      <table><tr><th>Reference</th><th>Title</th><th>Closes</th><th>Status</th><th>Block</th></tr>${list.slice(0, 10).map((t) =>
+        `<tr><td><code>${esc(t.reference)}</code></td><td>${esc(t.title)}</td><td>${when(t.closingTime)}</td><td>${new Date(t.closingTime) > new Date() ? 'Open' : 'Closed'}</td><td>${t.block}</td></tr>`).join('')}</table>
+      <h2>Publish a tender</h2>
+      <form id="f"><p><label for="ref">Reference</label><input id="ref" name="reference" required size="26" value="ZPPA/MOH/2026/D${Date.now().toString(36).toUpperCase().slice(-4)}"></p>
+      <p><label for="title">Title</label><input id="title" name="title" required size="40" value="Supply of 40 laptop computers"></p>
+      <p><label for="est">Estimated value (K)</label><input id="est" name="estValueKwacha" type="number" required value="150000"></p>
+      <p><label for="mins">Closes in (minutes)</label><input id="mins" name="closesInMinutes" type="number" min="1" required value="3"></p>
+      <p><label for="doc">Tender document</label><input id="doc" name="document" type="file" required></p>
+      <p><button>Publish</button></p></form><div id="out"></div>`;
+    $('f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await api('/tenders', { form: new FormData(e.target) });
+      if (!r.ok) { note('out', 'refused', refused(r)); return; }
+      note('out', 'ok', `<code>${esc(r.data.reference)}</code> is on the ledger, endorsed by ZPPA and the Office of the Auditor General.
+Document hash (SHA-256): <code>${esc(r.data.docHash)}</code>
+IPFS: <code>${esc(r.data.cid)}</code> · transaction <code>${short(r.data.txId)}</code> · block ${r.data.block} · closes ${when(r.data.closingTime)}`);
+    };
   },
 
-  // 2 · 3.5.2
-  async reg(btn) {
-    const cases = { expired: ['120260000105', '1000000105'], deregistered: ['120260000104', '1000000104'], duplicate: ['120260000101', '1000000101'] };
-    const [pacraNumber, tpin] = cases[btn.dataset.case];
-    const r = await api('/register/supplier', { body: { pacraNumber, tpin, name: 'Demo Registrant', email: `demo-${Date.now()}@example.test`, password: crypto.randomUUID() } });
-    say('o2', r.ok ? 'warn' : 'ok', r.ok ? `Registered ${esc(r.data.companyName)}.` : `PACRA <code>${pacraNumber}</code>, TPIN <code>${tpin}</code>: ${refusal(r)}`);
+  async mybids() {
+    const bids = (await api('/bids/mine')).data;
+    app.innerHTML = `<h1>My bids</h1><p>${esc(me().companyName)} bids under the code <code>${esc(me().supplierRef)}</code>; the company name is never written to the ledger.</p>
+      <table><tr><th>Bid</th><th>Tender</th><th>Submitted</th><th>Encrypted file hash</th><th>Status</th></tr>${bids.map((b) =>
+        `<tr><td><code>${esc(b.bidId)}</code></td><td>${esc(b.title)}<br><code>${esc(b.tenderRef)}</code></td><td>${when(b.submittedAt)}</td><td><code>${short(b.cipherHash)}</code></td><td>${esc(b.outcome)}</td></tr>`).join('') || '<tr><td colspan="5">No bids yet.</td></tr>'}</table>`;
   },
 
-  // 3 · 3.5.3
-  async publish() {
-    const ref = `ZPPA/MOH/2026/P${Date.now().toString(36).toUpperCase().slice(-5)}`;
-    const r = await upload('/tenders', 'officer', { reference: ref, title: 'Supply of 40 laptop computers', estValueKwacha: '60000', closesInMinutes: $('closeMins').value },
-      'document', DOCS.tender, 'tender-document.txt');
-    need(r.ok, r.error);
-    Object.assign(story, { ref, closing: r.data.closingTime, bids: {}, awardId: null });
-    saveStory();
-    say('o3', 'ok', `Tender <code>${esc(ref)}</code> is on the ledger.<br>Document hash (SHA-256) <code>${short(r.data.docHash, 24)}</code> · IPFS <code>${short(r.data.cid, 20)}</code><br>Transaction <code>${short(r.data.txId)}</code> in block <b>${r.data.block}</b>, endorsed by ZPPA and the Office of the Auditor General.<br>Closes ${when(r.data.closingTime)}.`);
-  },
-  async verifyTender(btn) {
-    needTender();
-    const genuine = btn.dataset.copy === 'genuine';
-    const form = new FormData(); form.set('reference', story.ref); form.set('document', new Blob([genuine ? DOCS.tender : altered.tender]), 'copy.txt');
-    const r = await api('/verify', { form });
-    need(r.ok, r.error);
-    say('o3', r.data.matches ? 'ok' : 'bad', `${genuine ? 'Genuine document' : 'Altered copy'}: <b>${r.data.matches ? 'matches the ledger' : 'does NOT match the ledger'}</b>. Its hash is <code>${short(r.data.hash, 24)}</code>.`);
-  },
-
-  // 4 · 3.5.4
-  async bid(btn) {
-    needTender();
-    const who = btn.dataset.who;
-    const r = await upload('/bids', who, { tenderId: story.ref }, 'bid', DOCS.bid[who], `bid-${who}.txt`);
-    if (!r.ok) { say('o4', 'bad', refusal(r)); return; }
-    story.bids[who] = r.data;
-    saveStory();
-    say('o4', 'ok', `${who === 'alpha' ? 'Alpha Computers' : 'Bravo Tech'}'s bid <code>${esc(r.data.bidId)}</code> is sealed (bidder code <code>${esc(r.data.supplierRef)}</code>).<br>Only the encrypted file's hash is on the ledger: <code>${short(r.data.cipherHash, 24)}</code> · block <b>${r.data.block}</b>.<br>Signed receipt issued by ${esc(r.data.signer)}.`);
-  },
-  async checkReceipt() {
-    need(story.bids?.alpha, 'Submit Alpha\'s bid first.');
-    const r = await api('/receipts/verify', { body: story.bids.alpha });
-    say('o4', r.data.valid ? 'ok' : 'bad', `Alpha's receipt: signature <b>${r.data.valid ? 'valid' : 'NOT valid'}</b>.`);
-  },
-  async forgeReceipt() {
-    need(story.bids?.alpha, 'Submit Alpha\'s bid first.');
-    const r = await api('/receipts/verify', { body: { ...story.bids.alpha, submittedAt: '2026-01-01T00:00:00Z' } });
-    say('o4', r.data.valid ? 'bad' : 'ok', `Receipt with the submission time changed: signature <b>${r.data.valid ? 'valid (unexpected)' : 'NOT valid'}</b>, so the forgery is detected.`);
-  },
-  async lateBid() {
-    needTender();
-    need(new Date(story.closing) < new Date(), 'Wait until the tender has closed (see the countdown at the top).');
-    const r = await upload('/bids', 'bravo', { tenderId: story.ref }, 'bid', DOCS.bid.bravo, 'late-bid.txt');
-    say('o4', r.ok ? 'bad' : 'ok', r.ok ? 'Unexpected: accepted.' : `Late bid: ${refusal(r)}<br>The chaincode refuses it using the transaction time, not the server's clock.`);
-  },
-
-  // 5 · 3.5.5
-  async appoint() {
-    needTender();
-    const c = await api('/evaluation/candidates', { as: 'officer' });
-    need(c.ok, c.error);
-    const members = ['member1@moh.test', 'member2@moh.test'].map((e) => c.data.find((u) => u.email === e)?.id);
-    const r = await api('/evaluation/committee', { as: 'officer', body: { reference: story.ref, memberIds: members } });
-    need(r.ok, r.error);
-    say('o5', 'ok', `Committee appointed: ${r.data.appointed.map(esc).join(' and ')}. Opening needs both of their approvals on the ledger.`);
-  },
-  async openEarly() {
-    needTender();
-    const r = await api('/evaluation/open', { as: 'officer', body: { reference: story.ref } });
-    say('o5', r.ok ? 'bad' : 'ok', r.ok ? 'Unexpected: opened.' : `Opening now: ${refusal(r)}`);
-  },
-  async approve(btn) {
-    needTender();
-    const r = await api('/evaluation/approve', { as: btn.dataset.who, body: { reference: story.ref } });
-    say('o5', r.ok ? 'ok' : 'bad', r.ok ? `${btn.dataset.who === 'm1' ? 'Member 1' : 'Member 2'} approved opening, signed with their own ledger identity (block ${r.data.block}).` : refusal(r));
-  },
-  async openBids() {
-    needTender();
-    const r = await api('/evaluation/open', { as: 'm1', body: { reference: story.ref } });
-    if (!r.ok) { say('o5', 'bad', refusal(r)); return; }
-    say('o5', 'ok', `Bids opened. Each was checked against its hash on the ledger:<br>${r.data.results.map((x) => `<code>${esc(x.bidId)}</code> ${x.integrity === 'MATCH' ? 'matches its ledger hash' : esc(x.reason)}`).join('<br>')}`);
-  },
-  async score() {
-    needTender();
-    const prices = { alpha: 54000, bravo: 57500 };
-    const scores = { alpha: [80, 78], bravo: [76, 74] };
-    for (const who of Object.keys(story.bids)) {
-      const bidId = story.bids[who].bidId;
-      let r = await api('/evaluation/price', { as: 'm1', body: { bidId, priceKwacha: prices[who] } });
-      need(r.ok, r.error);
-      for (const [i, m] of ['m1', 'm2'].entries()) {
-        r = await api('/evaluation/score', { as: m, body: { bidId, technicalScore: scores[who][i], comment: 'Meets the specification.' } });
-        need(r.ok, r.error);
-      }
+  // 3.5.5 Opening and evaluation
+  async evaluation() {
+    const ref = params().get('ref');
+    if (!ref) {
+      const list = (await api('/evaluation/tenders')).data;
+      app.innerHTML = `<h1>Evaluation</h1><table><tr><th>Tender</th><th>Title</th><th>Closes</th><th>Bids</th><th>Approvals</th><th>Stage</th></tr>${list.slice(0, 12).map((t) =>
+        `<tr><td><a href="#/evaluation?ref=${encodeURIComponent(t.reference)}">${esc(t.reference)}</a></td><td>${esc(t.title)}</td><td>${when(t.closingTime)}</td><td>${t.bids}</td><td>${t.committee ? `${t.approvals} of ${t.committee}` : '–'}</td>
+        <td>${t.awarded ? 'Awarded' : t.recommended ? 'Recommended' : !t.closed ? 'Open for bids' : t.opened < t.bids ? 'Awaiting opening' : 'Scoring'}</td></tr>`).join('') || '<tr><td colspan="6">Nothing to evaluate.</td></tr>'}</table>`;
+      return;
     }
-    const ev = await api(`/evaluation?reference=${encodeURIComponent(story.ref)}`, { as: 'm1' });
-    story.top = ev.data.ranking.recommendedBidId;
-    story.other = ev.data.ranking.rows.find((x) => x.bidId !== story.top)?.bidId;
-    saveStory();
-    say('o5', 'ok', `<table><tr><th>Bid</th><th>Technical</th><th>Price score</th><th>Combined</th></tr>${ev.data.ranking.rows.map((x) =>
-      `<tr><td><code>${esc(x.bidId)}</code>${x.bidId === story.top ? ' <b>top-ranked</b>' : ''}</td><td>${x.technical}</td><td>${x.financial}</td><td><b>${x.combined}</b></td></tr>`).join('')}</table>`);
-  },
-  async departNoReason() {
-    need(story.other, 'Record the scores first.');
-    const r = await api('/evaluation/recommend', { as: 'm1', body: { reference: story.ref, bidId: story.other } });
-    say('o5', r.ok ? 'bad' : 'ok', r.ok ? 'Unexpected: accepted.' : `Choosing the lower-ranked bid without a reason: ${refusal(r)}`);
-  },
-  async recommend() {
-    need(story.top, 'Record the scores first.');
-    const r = await api('/evaluation/recommend', { as: 'm1', body: { reference: story.ref, bidId: story.top } });
-    need(r.ok, r.error);
-    say('o5', 'ok', `Recommended <code>${esc(r.data.bidId)}</code>. Evaluation report hash <code>${short(r.data.reportHash, 24)}</code> (it goes on the ledger with the award).`);
-  },
+    const ev = (await api(`/evaluation?reference=${encodeURIComponent(ref)}`)).data;
+    const role = me().role;
+    const mine = ev.committee.find((m) => m.id === me().id);
+    const scoring = mine && !ev.recommendation;
+    app.innerHTML = `<p><a href="#/evaluation">← All tenders</a></p><h1>${esc(ev.title)}</h1>
+      <p><code>${esc(ev.reference)}</code> · closes ${when(ev.closingTime)} ${ev.closed ? '(closed)' : '(still open)'}</p>
+      <h2>Committee</h2>
+      ${ev.committee.length ? `<table><tr><th>Member</th><th>Opening approval on the ledger</th></tr>${ev.committee.map((m) =>
+        `<tr><td>${esc(m.name)}</td><td>${m.approvedAt ? `Approved ${when(m.approvedAt)} · <code>${short(m.approvalTxId, 12)}</code>` : 'Not yet'}</td></tr>`).join('')}</table>` : '<p>No committee appointed yet.</p>'}
+      <p id="actions"></p><div id="out"></div>
+      <h2>Bids</h2>
+      <table><tr><th>Bid</th><th>Bidder code</th><th>Status</th><th>Price</th><th>Scores in</th>${scoring ? '<th>Your price and technical score</th>' : ''}</tr>${ev.bids.map((b) =>
+        `<tr><td><code>${esc(b.bidId)}</code></td><td><code>${esc(b.supplierRef)}</code></td><td>${b.integrity === 'MATCH' ? 'Opened: matches its ledger hash' : b.integrity === 'MISMATCH' ? 'FAILED integrity check' : 'Sealed'}</td>
+        <td>${b.priceNgwee ? kwacha(b.priceNgwee) : '–'}</td><td>${b.integrity === 'MATCH' ? `${b.scoresIn} of ${ev.committee.length}` : '–'}</td>
+        ${scoring ? `<td>${b.integrity === 'MATCH' ? `<form data-bid="${esc(b.bidId)}">K <input name="price" type="number" style="width:90px" required value="${b.priceNgwee ? b.priceNgwee / 100 : ''}" aria-label="Price"> score <input name="score" type="number" min="0" max="100" style="width:55px" required value="${b.myScore?.technicalScore ?? ''}" aria-label="Technical score"> <button>Save</button></form>` : ''}</td>` : ''}</tr>`).join('') || '<tr><td colspan="6">No bids.</td></tr>'}</table>
+      ${ev.ranking.rows.length ? `<h2>Ranking (70% technical, 30% price)</h2><table><tr><th>Bid</th><th>Technical</th><th>Price score</th><th>Combined</th></tr>${ev.ranking.rows.map((r) =>
+        `<tr><td><code>${esc(r.bidId)}</code>${r.bidId === ev.ranking.recommendedBidId ? ' (top)' : ''}</td><td>${r.technical ?? '–'}</td><td>${r.financial ?? '–'}</td><td><b>${r.combined ?? '–'}</b></td></tr>`).join('')}</table>` : ''}
+      <div id="rec"></div>`;
 
-  // 6 · 3.5.6
-  async award() {
-    needTender();
-    const r = await api('/contracts/award', { as: 'officer', body: { reference: story.ref } });
-    need(r.ok, r.error);
-    Object.assign(story, { awardId: r.data.awardId, amount: r.data.amountNgwee, risk: r.data.risk });
-    saveStory();
-    say('o6', 'ok', `Contract <code>${esc(r.data.awardId)}</code> awarded for ${kwacha(r.data.amountNgwee)} to bidder <code>${esc(r.data.supplierRef)}</code>, with the evaluation report's hash on the ledger.`);
-    if (r.data.risk) say('o6', r.data.risk.alert ? 'warn' : 'ok', `The AI scored this award <b>${r.data.risk.score}</b>${r.data.risk.alert ? `: alert <code>${esc(r.data.risk.alertId)}</code> raised, so payments on this contract are held until a regulator decides (see steps 7 and 8).` : ': no alert.'}`);
-  },
-  async sign() {
-    need(story.awardId, 'Award the contract first.');
-    const insp = await api('/contracts/inspectors', { as: 'officer' });
-    const inspectorId = insp.data.find((u) => u.email === PEOPLE.inspector[0])?.id ?? insp.data[0]?.id;
-    const half = Math.round(story.amount / 2);
-    const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-    const milestones = [{ description: 'Delivery of 40 laptops', amountKwacha: half / 100, dueDate: due }, { description: 'Installation and training', amountKwacha: (story.amount - half) / 100, dueDate: due }];
-    const r = await upload('/contracts/sign', 'officer', { awardId: story.awardId, inspectorId, milestones: JSON.stringify(milestones) }, 'contract', DOCS.contract, 'contract-signed.txt');
-    need(r.ok, r.error);
-    say('o6', 'ok', `Contract signed: its hash <code>${short(r.data.contractHash, 24)}</code> and the payment schedule are on the ledger.<br>${r.data.milestones.map((m) => `${esc(m.milestoneId)}: ${esc(m.description)}, ${kwacha(m.amountNgwee)}`).join('<br>')}`);
-  },
-  async certify() {
-    need(story.awardId, 'Award and sign the contract first.');
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lusaka' });
-    const r = await upload('/contracts/certify', 'inspector', { awardId: story.awardId, milestoneId: 'MS-1', completionDate: today }, 'certificate', DOCS.certificate, 'certificate-milestone-1.txt');
-    if (!r.ok) { say('o6', 'bad', refusal(r)); return; }
-    const p = r.data.payment;
-    say('o6', p.status === 'PAID' ? 'ok' : 'warn', `Milestone 1 certified; the certificate's hash <code>${short(r.data.certificateHash, 24)}</code> is on the ledger.<br>Payment: <b>${p.status === 'PAID' ? `paid through IFMIS, reference ${esc(p.ifmisRef)}` : 'HELD'}</b>${p.reason ? `<br>${esc(p.reason)}` : ''}`);
-  },
-
-  // 7 · 3.5.7
-  async showRisk() {
-    need(story.awardId, 'Award the contract in step 6 first.');
-    const r = await api('/oversight/alerts', { as: 'regulator' });
-    need(r.ok, r.error);
-    const alerts = r.data.filter((a) => [story.ref, story.awardId].includes(a.subjectId));
-    if (!alerts.length) { say('o7', 'ok', `The AI scored this award ${story.risk?.score ?? '–'}: below 70, so no alert.`); return; }
-    for (const a of alerts) {
-      story.alert = { id: a.id, subjectId: a.subjectId };
-      say('o7', 'warn', `Alert <code>${esc(a.id)}</code> on the ${esc(a.subjectType)}: score <b>${a.score}</b> (model ${esc(a.modelVersion)}). Why:<br>${(a.explanation?.reasons ?? []).map((x) => `• ${esc(x.text)}`).join('<br>')}<br><span>${a.explanation?.matchesLedger ? 'This explanation matches the hash recorded on the ledger.' : ''}</span>`);
+    const add = (label, fn) => { const b = Object.assign(document.createElement('button'), { textContent: label }); b.onclick = fn; $('actions').append(b, ' '); };
+    const act = (path, body) => async () => { const r = await api(path, { body }); if (r.ok) route(); else note('out', 'refused', refused(r)); };
+    if (role === 'OFFICER' && !ev.committee.length) {
+      const people = (await api('/evaluation/candidates')).data.slice(0, 2);
+      add(`Appoint the committee: ${people.map((p) => p.name).join(' and ')}`, act('/evaluation/committee', { reference: ref, memberIds: people.map((p) => p.id) }));
     }
-    saveStory();
+    if (mine && !mine.approvedAt) add('Approve opening (signed on the ledger)', act('/evaluation/approve', { reference: ref }));
+    if ((mine || role === 'OFFICER') && ev.bids.some((b) => !b.integrity)) add('Open the bids', act('/evaluation/open', { reference: ref }));
+    app.querySelectorAll('form[data-bid]').forEach((f) => { f.onsubmit = async (e) => {
+      e.preventDefault();
+      let r = await api('/evaluation/price', { body: { bidId: f.dataset.bid, priceKwacha: f.price.value } });
+      if (r.ok) r = await api('/evaluation/score', { body: { bidId: f.dataset.bid, technicalScore: Number(f.score.value), comment: 'Meets the specification.' } });
+      if (r.ok) route(); else note('out', 'refused', refused(r));
+    }; });
+    if (ev.recommendation) {
+      $('rec').innerHTML = `<h2>Recommendation</h2><p>Recommended <code>${esc(ev.recommendation.bidId)}</code>${ev.recommendation.justification ? `, reason: ${esc(ev.recommendation.justification)}` : ''}.
+        Evaluation report hash <code>${short(ev.recommendation.reportHash, 24)}</code> (it goes on the ledger with the award).</p>`;
+    } else if (mine && ev.ranking.rows.some((r) => r.eligible)) {
+      $('rec').innerHTML = `<h2>Recommend the award</h2><form id="rf"><p><label for="rb">Bid</label><select id="rb" name="bidId">${ev.ranking.rows.filter((r) => r.eligible).map((r) =>
+        `<option value="${esc(r.bidId)}">${esc(r.bidId)} · combined ${r.combined}${r.bidId === ev.ranking.recommendedBidId ? ' (top)' : ''}</option>`).join('')}</select></p>
+        <p><label for="rj">Reason (needed if not the top bid)</label><input id="rj" name="justification" size="50"></p><p><button>Recommend</button></p></form><div id="rout"></div>`;
+      $('rf').onsubmit = async (e) => {
+        e.preventDefault();
+        const r = await api('/evaluation/recommend', { body: { reference: ref, ...Object.fromEntries(new FormData(e.target)) } });
+        if (r.ok) route(); else note('rout', 'refused', refused(r));
+      };
+    }
   },
 
-  // 8 · 3.5.8
-  async decide() {
-    need(story.alert, 'Show the AI\'s alert in step 7 first (if there was no alert, there is nothing to decide).');
-    const r = await api('/oversight/alerts/decide', { as: 'regulator', body: { alertId: story.alert.id, subjectId: story.alert.subjectId, decision: 'MONITOR', reason: $('reason').value } });
-    say('o8', r.ok ? 'ok' : 'bad', r.ok ? `Decision "monitor" recorded; its hash <code>${short(r.data.recordHash, 24)}</code> is signed on the ledger with the regulator's own identity.` : refusal(r));
+  // 3.5.6 Award, contract, certification and payment (3.5.7: the award is scored by the AI)
+  async contracts() {
+    const id = params().get('id');
+    const role = me().role;
+    if (!id) {
+      const [list, ready] = await Promise.all([api('/contracts'), role === 'OFFICER' ? api('/contracts/awardable') : { data: [] }]);
+      app.innerHTML = `<h1>Contracts</h1>${role === 'OFFICER' ? `<h2>Ready to award</h2><table><tr><th>Tender</th><th>Title</th><th>Recommended bid</th><th></th></tr>${ready.data.map((t) =>
+        `<tr><td><code>${esc(t.reference)}</code></td><td>${esc(t.title)}</td><td><code>${esc(t.bidId)}</code></td><td><button data-award="${esc(t.reference)}">Award</button></td></tr>`).join('') || '<tr><td colspan="4">Nothing to award.</td></tr>'}</table><div id="out"></div>` : ''}
+        <h2>${role === 'OFFICER' ? 'All contracts' : 'My contracts'}</h2><table><tr><th>Contract</th><th>Tender</th><th>Value</th><th>Milestones paid</th><th>Status</th></tr>${list.data.slice(0, 12).map((c) =>
+        `<tr><td><a href="#/contracts?id=${encodeURIComponent(c.awardId)}">${esc(c.awardId)}</a></td><td>${esc(c.title)}</td><td>${kwacha(c.amountNgwee)}</td><td>${c.milestones.filter((m) => m.paymentStatus === 'PAID').length} of ${c.milestones.length}</td><td>${esc(c.status)}</td></tr>`).join('') || '<tr><td colspan="5">None yet.</td></tr>'}</table>`;
+      app.querySelectorAll('[data-award]').forEach((b) => { b.onclick = async () => {
+        const r = await api('/contracts/award', { body: { reference: b.dataset.award } });
+        if (!r.ok) { note('out', 'refused', refused(r)); return; }
+        location.hash = `#/contracts?id=${encodeURIComponent(r.data.awardId)}&risk=${r.data.risk?.score ?? ''}&alert=${r.data.risk?.alert ? 1 : 0}`;
+      }; });
+      return;
+    }
+    const c = (await api(`/contracts/detail?awardId=${encodeURIComponent(id)}`)).data;
+    const held = c.alerts.filter((a) => a.score >= 70 && ['OPEN', 'REFERRED'].includes(a.status));
+    app.innerHTML = `<p><a href="#/contracts">← All contracts</a></p><h1>${esc(c.title)}</h1>
+      <p>Contract <code>${esc(c.awardId)}</code> · ${kwacha(c.amountNgwee)} to bidder <code>${esc(c.supplierRef)}</code> · ${esc(c.status)} · paid so far ${kwacha(c.ledger.paidTotal)}</p>
+      <div id="out"></div>
+      ${held.length ? `<div class="msg warn"><b>ALERT</b>Payments are held: ${held.map((a) => `${esc(a.id)} (AI risk score ${a.score})`).join(', ')}. A regulator must review the alert.</div>` : ''}
+      <div id="sign"></div>
+      ${c.milestones.length ? `<h2>Milestones</h2><table><tr><th>Milestone</th><th>Amount</th><th>Due</th><th>Certificate</th><th>Payment</th><th></th></tr>${c.milestones.map((m) =>
+        `<tr><td>${esc(m.milestoneId)}: ${esc(m.description)}</td><td>${kwacha(m.amountNgwee)}</td><td>${day(m.dueDate)}</td><td>${m.certificateHash ? `<code>${short(m.certificateHash, 12)}</code>` : '–'}</td>
+        <td>${m.paymentStatus === 'PAID' ? `Paid · ${esc(m.ifmisRef)}` : m.paymentStatus === 'HELD' ? `HELD: ${esc(m.paymentNote)}` : m.certifyTxId ? 'Certified' : 'Not certified'}</td>
+        <td>${role === 'INSPECTOR' && !m.certifyTxId ? `<form data-ms="${esc(m.milestoneId)}"><input type="file" name="certificate" required aria-label="Completion certificate for ${esc(m.milestoneId)}"> <button>Certify</button></form>` : ''}${role === 'OFFICER' && m.paymentStatus === 'HELD' ? `<button data-pay="${esc(m.milestoneId)}">Retry payment</button>` : ''}</td></tr>`).join('')}</table>` : ''}
+      <p class="muted">On the ledger: award <code>${short(c.awardTxId, 12)}</code> · evaluation report hash <code>${short(c.evalHash, 12)}</code>${c.contractHash ? ` · contract hash <code>${short(c.contractHash, 12)}</code>` : ''}</p>`;
+    const q = params();
+    if (q.get('risk')) note('out', q.get('alert') === '1' ? 'warn' : 'ok', `Awarded. The AI scored this award ${esc(q.get('risk'))}${q.get('alert') === '1' ? ': a risk alert was raised, so payments are held until a regulator decides.' : ', below 70, so no alert.'}`);
+    if (role === 'OFFICER' && c.status === 'AWARDED') {
+      const insp = (await api('/contracts/inspectors')).data;
+      const half = Math.round(c.amountNgwee / 2);
+      $('sign').innerHTML = `<h2>Sign the contract</h2><form id="sf">
+        <p><label for="d1">Milestone 1</label><input id="d1" name="d1" value="Delivery" size="26"> K <input name="a1" type="number" style="width:100px" value="${half / 100}" aria-label="Amount for milestone 1"></p>
+        <p><label for="d2">Milestone 2</label><input id="d2" name="d2" value="Installation and training" size="26"> K <input name="a2" type="number" style="width:100px" value="${(c.amountNgwee - half) / 100}" aria-label="Amount for milestone 2"></p>
+        <p><label for="ins">Inspector</label><select id="ins" name="inspectorId">${insp.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></p>
+        <p><label for="cf">Signed contract</label><input id="cf" name="contract" type="file" required></p><p><button>Sign</button></p></form>`;
+      $('sf').onsubmit = async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        const form = new FormData();
+        form.set('awardId', c.awardId); form.set('inspectorId', f.inspectorId.value); form.set('contract', f.contract.files[0]);
+        form.set('milestones', JSON.stringify([{ description: f.d1.value, amountKwacha: f.a1.value, dueDate: due }, { description: f.d2.value, amountKwacha: f.a2.value, dueDate: due }]));
+        const r = await api('/contracts/sign', { form });
+        if (r.ok) route(); else note('out', 'refused', refused(r));
+      };
+    }
+    app.querySelectorAll('form[data-ms]').forEach((f) => { f.onsubmit = async (e) => {
+      e.preventDefault();
+      const form = new FormData(f);
+      form.set('awardId', c.awardId); form.set('milestoneId', f.dataset.ms); form.set('completionDate', today());
+      const r = await api('/contracts/certify', { form });
+      if (!r.ok) { note('out', 'refused', refused(r)); return; }
+      await route();
+      if (r.data.payment.status === 'PAID') note('out', 'ok', `Certified and paid through IFMIS: ${esc(r.data.payment.ifmisRef)}`);
+      else note('out', 'warn', `Certified, but the payment is HELD: ${esc(r.data.payment.reason)}`);
+    }; });
+    app.querySelectorAll('[data-pay]').forEach((b) => { b.onclick = async () => {
+      const r = await api('/contracts/pay', { body: { awardId: c.awardId, milestoneId: b.dataset.pay } });
+      await route();
+      if (r.ok && r.data.status === 'PAID') note('out', 'ok', `Paid through IFMIS: ${esc(r.data.ifmisRef)}, recorded on the ledger.`);
+      else note('out', 'refused', r.ok ? `Still held: ${esc(r.data.reason)}` : refused(r));
+    }; });
   },
-  async retryPay() {
-    need(story.awardId, 'Award, sign and certify first.');
-    const r = await api('/contracts/pay', { as: 'officer', body: { awardId: story.awardId, milestoneId: 'MS-1' } });
-    say('o8', r.ok && r.data.status === 'PAID' ? 'ok' : 'bad', r.ok ? (r.data.status === 'PAID' ? `Paid through IFMIS: <b>${esc(r.data.ifmisRef)}</b>, recorded on the ledger.` : `Still held: ${esc(r.data.reason)}`) : refusal(r));
+
+  // 3.5.7 / 3.5.8 Regulator: the AI's alerts with their reasons, and decisions
+  async alerts() {
+    const list = (await api('/oversight/alerts')).data;
+    const a = list.find((x) => x.id === params().get('id'));
+    const NEXT = { OPEN: ['MONITOR', 'CLEARED', 'REFERRED'], MONITOR: ['CLEARED', 'REFERRED'], REFERRED: ['CLEARED'] };
+    app.innerHTML = `<h1>Risk alerts</h1><p>Raised by the AI. An alert with a score of 70 or more holds payment until a regulator decides.</p>
+      <table><tr><th>Alert</th><th>On</th><th>Score</th><th>Status</th><th>Main reason</th></tr>${list.slice(0, 10).map((x) =>
+        `<tr><td><a href="#/alerts?id=${encodeURIComponent(x.id)}">${esc(x.id)}</a></td><td>${esc(x.subjectType)} <code>${esc(x.subjectId)}</code></td><td><b>${x.score}</b></td><td>${esc(x.status)}</td><td>${esc(x.explanation?.reasons?.[0]?.text ?? '')}</td></tr>`).join('')}</table>
+      ${a ? `<h2>${esc(a.id)} · score ${a.score} · ${esc(a.status)}</h2><p>Why the AI flagged it:</p><ul>${(a.explanation?.reasons ?? []).map((r) => `<li>${esc(r.text)}</li>`).join('')}</ul>
+        <p class="muted">${a.explanation?.matchesLedger ? 'This explanation matches the hash recorded on the ledger.' : ''}</p>
+        ${a.decisions.map((d) => `<p>Decision <b>${esc(d.decision)}</b> by ${esc(d.by)}, ${when(d.at)}: ${esc(d.reason)}</p>`).join('')}
+        ${NEXT[a.status] ? `<form id="df"><p><label for="dec">Decision</label><select id="dec" name="decision">${NEXT[a.status].map((d) => `<option>${d}</option>`).join('')}</select></p>
+        <p><label for="why">Reason</label><input id="why" name="reason" size="60" minlength="20" required value="Reviewed the bidders and prices against the estimate; keep watching."></p>
+        <p><button>Record decision on the ledger</button></p></form>` : ''}<div id="out"></div>` : '<p class="muted">Choose an alert to review it.</p>'}`;
+    if ($('df')) $('df').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await api('/oversight/alerts/decide', { body: { alertId: a.id, subjectId: a.subjectId, ...Object.fromEntries(new FormData(e.target)) } });
+      if (!r.ok) { note('out', 'refused', refused(r)); return; }
+      await route();
+      note('out', 'ok', `Decision recorded. Its hash <code>${short(r.data.recordHash, 24)}</code> is signed on the ledger with your own identity.`);
+    };
   },
+
   async history() {
-    needTender();
-    const r = await api(`/oversight/history?reference=${encodeURIComponent(story.awardId ?? story.ref)}`, { as: 'regulator' });
-    need(r.ok, r.error);
-    say('o8', 'ok', `<b>${esc(r.data.reference)}</b>: ${r.data.events.length} recorded steps, read from the ledger<table>${r.data.events.map((e) =>
-      `<tr><td class="mono">${when(e.at)}</td><td><b>${esc(e.what)}</b></td><td class="mono">${e.txId ? short(e.txId, 12) : esc(e.source)}</td></tr>`).join('')}</table>`);
+    const ref = params().get('ref') ?? '';
+    app.innerHTML = `<h1>Procurement history</h1><form id="hf"><p><label for="hr">Tender or contract</label><input id="hr" name="ref" size="30" required value="${esc(ref)}" placeholder="ZPPA/MOH/2026/… or AWD-…"> <button>Show</button></p></form><div id="hist"></div>`;
+    $('hf').onsubmit = (e) => { e.preventDefault(); location.hash = `#/history?ref=${encodeURIComponent(e.target.ref.value.trim())}`; };
+    if (!ref) return;
+    const r = await api(`/oversight/history?reference=${encodeURIComponent(ref)}`);
+    if (!r.ok) { note('hist', 'refused', esc(r.error)); return; }
+    $('hist').innerHTML = `<p><b>${esc(r.data.title)}</b> · <code>${esc(r.data.reference)}</code> · ${r.data.events.length} recorded steps, read from the ledger</p>
+      <table><tr><th>When</th><th>What</th><th>Detail</th><th>Transaction</th></tr>${r.data.events.map((e) =>
+        `<tr><td>${when(e.at)}</td><td>${esc(e.what)}</td><td class="muted">${esc(e.detail).replace(/(\d+) ngwee/g, (_, n) => kwacha(n)).slice(0, 140)}</td><td><code>${e.txId ? short(e.txId, 10) : esc(e.source)}</code></td></tr>`).join('')}</table>`;
   },
 
-  // 9 · 3.5.9
-  async publicSearch() {
-    needTender();
-    const r = await api(`/public/search?q=${encodeURIComponent(story.ref.split('/').at(-1))}`);
-    need(r.ok, r.error);
-    const d = r.data;
-    say('o9', 'ok', `Found without signing in: ${d.tenders.length} tender, ${d.contracts.length} contract, ${d.payments.length} payment.<br>`
-      + `${d.contracts.map((c) => `Contract <code>${esc(c.awardId)}</code> to <b>${esc(c.supplier ?? c.supplierRef)}</b> for ${kwacha(c.value)}, ${c.paid} of ${c.milestones} milestones paid`).join('<br>')}`
-      + `${d.payments.map((p) => `<br>Payment ${kwacha(p.amount)} · IFMIS <code>${esc(p.ifmisRef)}</code>`).join('')}<br><span>No people's names and no bid contents are published.</span>`);
-  },
-  async verifyCert(btn) {
-    need(story.awardId, 'Certify milestone 1 in step 6 first.');
-    const genuine = btn.dataset.copy === 'genuine';
-    const form = new FormData(); form.set('kind', 'certificate'); form.set('awardId', story.awardId); form.set('milestoneId', 'MS-1');
-    form.set('document', new Blob([genuine ? DOCS.certificate : altered.certificate]), 'certificate.txt');
-    const r = await api('/public/verify', { form });
-    need(r.ok, r.error);
-    say('o9', r.data.matches ? 'ok' : 'bad', `${genuine ? 'Genuine certificate' : 'Altered certificate'}: <b>${r.data.matches ? 'matches the ledger' : 'does NOT match the ledger'}</b>.`);
-  },
-  async ocds() {
-    needTender();
-    const r = await api(`/public/ocds?reference=${encodeURIComponent(story.ref)}`);
-    need(r.ok, r.error);
-    const rel = r.data.releases?.[0] ?? JSON.parse(await r.data.text()).releases[0];
-    const blob = new Blob([JSON.stringify(r.data.releases ? r.data : rel, null, 2)], { type: 'application/json' });
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${rel.ocid}.json` });
-    a.click();
-    say('o9', 'ok', `Downloaded <code>${esc(rel.ocid)}.json</code> (OCDS 1.1): tender, ${rel.awards?.length ?? 0} award, ${rel.contracts?.[0]?.milestones.length ?? 0} milestones, ${rel.contracts?.[0]?.implementation.transactions.length ?? 0} payment(s).`);
+  // 3.5.10 Reports and notifications
+  async reports() {
+    const kinds = me().role === 'REGULATOR' ? ['procurement', 'payments', 'alerts'] : ['procurement', 'payments'];
+    const sms = await fetch('/stand-in/sms/api/messages').then((r) => r.json()).catch(() => []);
+    app.innerHTML = `<h1>Reports</h1><table><tr><th>Report</th><th>Download</th></tr>${kinds.map((k) =>
+      `<tr><td>${k[0].toUpperCase()}${k.slice(1)} report</td><td><button data-k="${k}" data-f="pdf">PDF</button> <button data-k="${k}" data-f="xlsx">Spreadsheet</button></td></tr>`).join('')}</table><div id="out"></div>
+      <h2>Notifications</h2><p>E-mails: <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">open the e-mail inbox</a></p>
+      <p>Latest SMS messages:</p><ul>${sms.slice(-5).reverse().map((m) => `<li><code>${esc(m.to)}</code>: ${esc(m.message)}</li>`).join('') || '<li>None yet.</li>'}</ul>`;
+    app.querySelectorAll('[data-k]').forEach((b) => { b.onclick = async () => {
+      const blob = await download(`/reports/${b.dataset.k}?format=${b.dataset.f}`, `${b.dataset.k}-report.${b.dataset.f}`);
+      note('out', 'ok', `${b.dataset.k[0].toUpperCase()}${b.dataset.k.slice(1)} report downloaded (${Math.round(blob.size / 1024)} KB), built from the ledger and the database just now.`);
+    }; });
   },
 
-  // 10 · 3.5.10
-  async report(btn) {
-    const { kind, format } = btn.dataset;
-    const r = await api(`/reports/${kind}?format=${format}`, { as: 'regulator' });
-    need(r.ok, r.error);
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(r.data), download: `${kind}-report.${format}` });
-    a.click();
-    say('o10', 'ok', `Downloaded the ${kind} report as ${format === 'pdf' ? 'PDF' : 'a spreadsheet'} (${Math.round(r.data.size / 1024)} KB), built from the ledger and the database just now.`);
+  // 3.5.1 / 3.5.2 Administration
+  async users() {
+    const list = (await api('/admin/users')).data;
+    app.innerHTML = `<h1>Users</h1><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr>${list.map((u) =>
+      `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${ROLE[u.role]}</td><td>${esc(u.status)}</td><td>${u.id === me().id ? '' : `<button data-u="${esc(u.id)}" data-s="${u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}">${u.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}</button>`}</td></tr>`).join('')}</table>`;
+    app.querySelectorAll('[data-u]').forEach((b) => { b.onclick = async () => { await api(`/admin/users/${b.dataset.u}`, { method: 'PATCH', body: { status: b.dataset.s } }); route(); }; });
   },
-  async sms() {
-    const res = await fetch('/stand-in/sms/api/messages');
-    const msgs = await res.json();
-    say('o10', 'ok', msgs.length ? `SMS messages sent (stand-in gateway):<br>${msgs.slice(-5).reverse().map((m) => `<code>${esc(m.to)}</code>: ${esc(m.message)}`).join('<br>')}` : 'No SMS messages yet (they are sent to users with a mobile number when they are awarded or paid).');
+  async bidders() {
+    const list = (await api('/admin/suppliers')).data;
+    app.innerHTML = `<h1>Registered bidders</h1><p>Checked with PACRA and ZRA at registration and on request.</p><div id="out"></div>
+      <table><tr><th>Company</th><th>PACRA</th><th>TPIN</th><th>Ledger code</th><th>Tax clearance</th><th>Status</th><th></th></tr>${list.map((s) =>
+      `<tr><td>${esc(s.companyName)}</td><td>${esc(s.pacraNumber)}</td><td>${esc(s.tpin)}</td><td><code>${esc(s.supplierRef)}</code></td><td>until ${day(s.taxClearanceExpiry)}</td><td>${esc(s.status)}</td><td><button data-p="${esc(s.pacraNumber)}">Check again</button></td></tr>`).join('')}</table>`;
+    app.querySelectorAll('[data-p]').forEach((b) => { b.onclick = async () => {
+      const r = await api(`/admin/suppliers/${b.dataset.p}/reverify`, { method: 'POST' });
+      if (r.ok && r.data.status === 'VERIFIED') note('out', 'ok', `${esc(r.data.companyName)} is verified with PACRA and ZRA.`);
+      else note('out', 'refused', r.ok ? `${esc(r.data.companyName)} is suspended: ${esc(r.data.problems.join(' '))}` : refused(r));
+    }; });
+  },
+  async audit() {
+    const rows = (await api('/admin/audit')).data;
+    app.innerHTML = `<h1>Audit log</h1><table><tr><th>When</th><th>Action</th><th>User</th></tr>${rows.slice(0, 40).map((r) =>
+      `<tr><td>${when(r.at)}</td><td><code>${esc(r.action)}</code></td><td>${esc(r.user ?? 'system')}</td></tr>`).join('')}</table>`;
+  },
+
+  // 3.5.9 Public records: search, check a document, open data (no log-in)
+  async public() {
+    const q = params().get('q') ?? '';
+    app.innerHTML = `<h1>Public procurement records</h1><p>No log-in needed. Companies are named; people and bid contents are not.</p>
+      <form id="sf"><p><input name="q" size="40" value="${esc(q)}" placeholder="Reference, title, company or IFMIS reference" aria-label="Search"> <button>Search</button></p></form><div id="results"></div>
+      <h2>Check a document against the ledger</h2>
+      <form id="vf"><p><label for="kind">Document</label><select id="kind"><option value="tender">Tender document</option><option value="contract">Signed contract</option><option value="certificate">Completion certificate</option></select></p>
+      <p><label for="vref">Tender or contract</label><input id="vref" size="28" required placeholder="ZPPA/MOH/2026/… or AWD-…"> milestone <input id="vms" size="5" value="MS-1" aria-label="Milestone"></p>
+      <p><label for="vfile">File</label><input id="vfile" type="file" required></p><p><button>Check</button></p></form><div id="vout"></div>
+      <h2>Open data</h2><p><button id="ocds">Download all records (OCDS JSON)</button></p>`;
+    $('sf').onsubmit = (e) => { e.preventDefault(); location.hash = `#/public?q=${encodeURIComponent(e.target.q.value.trim())}`; };
+    $('ocds').onclick = () => download('/public/ocds', 'procurement-ocds.json');
+    $('vf').onsubmit = async (e) => {
+      e.preventDefault();
+      const kind = $('kind').value;
+      const form = new FormData();
+      if (kind === 'tender') form.set('reference', $('vref').value.trim());
+      else { form.set('kind', kind); form.set('awardId', $('vref').value.trim()); form.set('milestoneId', $('vms').value.trim()); }
+      form.set('document', $('vfile').files[0]);
+      const r = await api(kind === 'tender' ? '/verify' : '/public/verify', { form, auth: false });
+      if (!r.ok) { note('vout', 'refused', esc(r.error)); return; }
+      if (r.data.matches) note('vout', 'ok', `This file matches the hash on the ledger.\n<code>${esc(r.data.hash)}</code>`);
+      else note('vout', 'nomatch', `This file does NOT match the ledger: it has been altered.\nIts hash: <code>${esc(r.data.hash)}</code>`);
+    };
+    if (!q) return;
+    const d = (await api(`/public/search?q=${encodeURIComponent(q)}`, { auth: false })).data;
+    $('results').innerHTML = `<h2>Tenders</h2><table><tr><th>Reference</th><th>Title</th><th>Buyer</th><th>Closes</th></tr>${d.tenders.map((t) => `<tr><td><code>${esc(t.reference)}</code></td><td>${esc(t.title)}</td><td>${esc(t.buyer)}</td><td>${when(t.closingTime)}</td></tr>`).join('') || '<tr><td colspan="4">None</td></tr>'}</table>
+      <h2>Contracts</h2><table><tr><th>Contract</th><th>Supplier</th><th>Value</th><th>Paid</th></tr>${d.contracts.map((c) => `<tr><td><code>${esc(c.awardId)}</code></td><td>${esc(c.supplier)}</td><td>${kwacha(c.value)}</td><td>${c.paid} of ${c.milestones} milestones</td></tr>`).join('') || '<tr><td colspan="4">None</td></tr>'}</table>
+      <h2>Payments</h2><table><tr><th>IFMIS reference</th><th>For</th><th>Amount</th><th>Paid</th></tr>${d.payments.map((p) => `<tr><td><code>${esc(p.ifmisRef)}</code></td><td>${esc(p.description)} (${esc(p.awardId)})</td><td>${kwacha(p.amount)}</td><td>${day(p.paidAt)}</td></tr>`).join('') || '<tr><td colspan="4">None</td></tr>'}</table>`;
   },
 };
 
-document.addEventListener('click', async (e) => {
-  const btn = e.target.closest('[data-act]');
-  if (!btn) return;
-  const out = btn.closest('section')?.querySelector('.out')?.id ?? 'o1';
-  btn.disabled = true;
-  try { await ACTIONS[btn.dataset.act](btn); } catch (err) { say(out, 'bad', esc(err.message)); } finally { btn.disabled = false; }
-});
-
-showPeople();
-showStory();
+route();
 </script>
 </body>
 </html>
