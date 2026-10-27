@@ -41,6 +41,8 @@ export const config = {
   dataDir: process.env.DATA_DIR ?? path.join(root, 'data'),
   // FR-BID-07 (stretch): split each tender's opening key among the committee (SHAMIR_OPENING=on). Off by default.
   shamirOpening: process.env.SHAMIR_OPENING === 'on',
+  // Presentation mode (demo-routes.js): an administrator can log in the demo accounts in one step. Off by default.
+  demoMode: process.env.DEMO_MODE === 'on',
 };
 
 // Which enrolled user the back end acts as for each action. Each certificate carries its role (see registerEnroll.sh).

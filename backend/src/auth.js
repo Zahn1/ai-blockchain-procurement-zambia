@@ -151,6 +151,12 @@ export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent P
       }
     },
 
+    /** Presentation mode only (demo-routes.js): a session for a demo account, issued for the administrator and audited. */
+    async presenterSession(user, presenterId, ip) {
+      await audit(presenterId, 'demo.session_issued', { userId: user.id, email: user.email }, ip);
+      return { token: token(user.id, 'session', `${SESSION_HOURS}h`, { role: user.role }), user: publicUser(user) };
+    },
+
     requireRole: (...roles) => (req, _res, next) => {
       next(roles.includes(req.user?.role) ? undefined : new AuthError(403, 'Your role does not allow this action.'));
     },

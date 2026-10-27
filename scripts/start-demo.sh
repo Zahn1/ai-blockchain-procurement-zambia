@@ -36,7 +36,8 @@ step "Services"
 start ai-service 8000 "$ROOT/ai" .venv/bin/uvicorn service.app:app --host 127.0.0.1 --port 8000
 start mailpit 8025 "$ROOT" mailpit --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025
 sleep 5 # let the peers and databases come up before the back end connects
-start back-end 3000 "$ROOT/backend" node src/server.js
+# DEMO_MODE=on: presentation mode, so one administrator log-in brings in the demo accounts (see backend/src/demo-routes.js)
+start back-end 3000 "$ROOT/backend" env DEMO_MODE=on node src/server.js
 start front-end 5173 "$ROOT/frontend" node node_modules/vite/bin/vite.js --port 5173 --strictPort
 
 step "Checking"

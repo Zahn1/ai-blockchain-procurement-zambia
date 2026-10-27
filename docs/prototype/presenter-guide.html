@@ -33,7 +33,7 @@
 
   <h2>How the prototype works</h2>
   <ul>
-    <li>Each person <b>logs in</b> with email, password and the 6-digit code from the authenticator app, and sees <b>only their own role's pages</b> in the blue menu bar.</li>
+    <li>Each person <b>logs in</b> with email, password and the 6-digit code from the authenticator app, and sees <b>only their own role's pages</b> in the blue menu bar. For the presentation you log in once as the administrator and the team is logged in for you.</li>
     <li>The <b>user menu</b> at the top right switches between everyone you have logged in, and <b>Public (not logged in)</b> shows what anyone can see without an account. Switching does not log anyone out.</li>
     <li>Statuses show as coloured tags (Open, Sealed, Paid, Held, Monitor…). Results appear as a box starting with <b>OK</b>, <b>REFUSED</b> (the system correctly said no), <b>NO MATCH</b> (an altered document was caught) or <b>ALERT</b> (the AI flagged a risk).</li>
   </ul>
@@ -41,20 +41,14 @@
   <h2>Before your lecturer arrives (10 minutes)</h2>
   <ol>
     <li>In Terminal run <code>~/procurement/scripts/start-demo.sh</code> and wait for <b>Ready.</b></li>
-    <li>Open <code>backend/data/live/demo-accounts.html</code> for the passwords. The codes come from your phone's authenticator app (scan the QR codes on that page once, beforehand).</li>
+    <li>Open <code>backend/data/live/demo-accounts.html</code> for the administrator's password. The code comes from your phone's authenticator app (scan the administrator's QR code on that page once, beforehand).</li>
     <li>Open <b>http://localhost:3000</b> in Chrome (zoom to 110–125% for a projector).</li>
-    <li><b>Log in these seven people</b>, one after another. After the first, use <b>+ Add</b> at the top right each time:
-      <table>
-        <tr><th>Email</th><th>Who</th></tr>
-        <tr><td><code>officer@moh.test</code></td><td>Procurement officer, Ministry of Health</td></tr>
-        <tr><td><code>grace@alpha.test</code></td><td>Bidder: Alpha Computers</td></tr>
-        <tr><td><code>peter@bravo.test</code></td><td>Bidder: Bravo Tech</td></tr>
-        <tr><td><code>member1@moh.test</code></td><td>Evaluation committee member 1</td></tr>
-        <tr><td><code>member2@moh.test</code></td><td>Evaluation committee member 2</td></tr>
-        <tr><td><code>inspector@moh.test</code></td><td>Inspector</td></tr>
-        <tr><td><code>regulator@zppa.test</code></td><td>Regulator (ZPPA)</td></tr>
-      </table>
-      Logins last 8 hours in that browser tab, so keep the tab open.</li>
+    <li><b>Log in once, as the administrator</b>: email <code>admin@zppa.test</code>, the password from <code>demo-accounts.html</code>,
+      <b>Next</b>, then the code from your phone, <b>Log in</b>. Presentation mode then logs in the whole team for you: the menu at the
+      top right lists the officer, Alpha Computers, Bravo Tech, both committee members, the inspector and the regulator.
+      Logins last 8 hours in that browser tab, so keep the tab open.
+      <br><span class="say">(Presentation mode is on only when started with <code>start-demo.sh</code>, works only after an administrator's log-in,
+      covers only these demo accounts, and is recorded in the audit log.)</span></li>
     <li>Have a Finder window open on <code>docs/demo/</code> so the sample files are easy to pick.</li>
   </ol>
 
@@ -151,7 +145,7 @@
   <h2 class="break">If something goes wrong</h2>
   <table>
     <tr><th>What happens</th><th>What to do</th></tr>
-    <tr><td>You land on the Log in page in the middle of the demo</td><td>That person's login ended. Log them in again (password and code); the others stay logged in.</td></tr>
+    <tr><td>You land on the Log in page in the middle of the demo</td><td>The logins ended. Log in as the administrator again and the team comes back.</td></tr>
     <tr><td>"That code is not valid"</td><td>Wait for the next code on your phone: each code works only once.</td></tr>
     <tr><td>"Opening needs 2 committee approvals"</td><td>Both members must click <b>Approve opening</b> first, after the closing time.</td></tr>
     <tr><td>The payment is paid straight away in step 12</td><td>The AI scored this award below 70. Say so, skip steps 13–14, and go to History.</td></tr>
