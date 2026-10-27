@@ -12,6 +12,9 @@ export const pacraCompanies = [
   { registrationNumber: '120260000105', name: 'Echo Medical Supplies Limited', type: 'Private Company Limited by Shares', status: 'ACTIVE', incorporated: '2016-11-15' },
   // Case: registered, but has no tax clearance at all (see ZRA)
   { registrationNumber: '120260000106', name: 'Foxtrot Logistics Limited', type: 'Private Company Limited by Shares', status: 'ACTIVE', incorporated: '2021-04-07' },
+  // Spare valid companies for registering live during a presentation
+  { registrationNumber: '120260000107', name: 'Golf Office Supplies Limited', type: 'Private Company Limited by Shares', status: 'ACTIVE', incorporated: '2018-05-14' },
+  { registrationNumber: '120260000108', name: 'Hotel Engineering Services Limited', type: 'Private Company Limited by Shares', status: 'ACTIVE', incorporated: '2020-09-01' },
 ];
 
 /** Taxpayers registered at ZRA (Zambia Revenue Authority), each linked to its PACRA number. */
@@ -22,4 +25,6 @@ export const zraTaxpayers = [
   { tpin: '1000000104', registrationNumber: '120260000104', clearance: { number: 'TCC-2025-0104', status: 'VALID', expiry: '2027-02-28' } },
   { tpin: '1000000105', registrationNumber: '120260000105', clearance: { number: 'TCC-2025-0105', status: 'EXPIRED', expiry: '2026-06-30' } },
   { tpin: '1000000106', registrationNumber: '120260000106', clearance: null },
+  { tpin: '1000000107', registrationNumber: '120260000107', clearance: { number: 'TCC-2026-0107', status: 'VALID', expiry: '2027-09-30' } },
+  { tpin: '1000000108', registrationNumber: '120260000108', clearance: { number: 'TCC-2026-0108', status: 'VALID', expiry: '2027-12-31' } },
 ];
