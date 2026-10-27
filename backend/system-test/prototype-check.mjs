@@ -26,7 +26,7 @@ for (const [who, email] of Object.entries(PEOPLE)) {
   sessions[who] = { token: s.token, user: s.user };
 }
 
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 900 });
 await page.evaluateOnNewDocument((s) => { if (!sessionStorage.getItem('prototype.sessions')) sessionStorage.setItem('prototype.sessions', s); }, JSON.stringify(sessions));
@@ -38,7 +38,7 @@ async function click(section, label) {
   for (const b of buttons) {
     if ((await b.evaluate((e) => e.textContent.trim())) === label) {
       const before = await page.$eval(`#${section} .out`, (o) => o.children.length);
-      await b.click();
+      await b.evaluate((e) => e.click()); // not a mouse click: the sticky header can cover the button
       for (let i = 0; i < 120 && (await page.$eval(`#${section} .out`, (o) => o.children.length)) === before; i += 1) await sleep(250);
       const msg = await page.$eval(`#${section} .out .msg`, (m) => ({ tone: m.className.replace('msg ', ''), text: m.innerText.replace(/\s+/g, ' ').trim() }));
       results.push({ section, label, ...msg });
@@ -66,7 +66,12 @@ await click('s5', 'Officer appoints the committee');
 await click('s5', 'Try to open now');
 const closing = await page.evaluate(() => JSON.parse(sessionStorage.getItem('prototype.story')).closing);
 const wait = new Date(closing) - Date.now() + 2000;
-if (wait > 0) { console.log(`… waiting ${Math.round(wait / 1000)} s for the tender to close`); await sleep(wait); }
+if (wait > 0) {
+  console.log(`… waiting ${Math.round(wait / 1000)} s for the tender to close`);
+  // Keep the page busy while waiting: an idle headless page can be discarded
+  const until = Date.now() + wait;
+  while (Date.now() < until) { await page.evaluate(() => document.getElementById('story').textContent); await sleep(3000); }
+}
 await click('s4', 'After closing: Bravo tries another bid');
 await click('s5', 'Member 1 approves opening');
 await click('s5', 'Member 2 approves opening');
@@ -96,7 +101,7 @@ await page.screenshot({ path: `${OUT}prototype-after-run.png`, fullPage: true })
 await browser.close();
 
 // Expected outcome of each check: refusals are the point of several steps
-const bad = results.filter((r) => r.tone === 'bad' && !/Altered|altered copy|does NOT match/.test(r.text));
+const bad = results.filter((r) => r.tone === 'bad' && !/does NOT match/.test(r.text));
 const lines = ['# Simplified prototype: check run', '',
   `Run on ${new Date().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Lusaka' })} against the live system.`,
   'Every button on the page was clicked in order by `backend/system-test/prototype-check.mjs`; this is what each step showed.', '',

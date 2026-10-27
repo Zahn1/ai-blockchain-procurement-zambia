@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presenter Guide</title>
+<style>
+  :root { --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --navy: #1e3a8a; --tint: #eff4ff; --ok: #047857; --warn: #b45309; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e2e8f0; color: var(--ink); font: 11pt/1.45 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  .sheet { max-width: 210mm; margin: 10mm auto; padding: 14mm 16mm; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .15); }
+  h1 { font-size: 19pt; margin: 0 0 1mm; }
+  h2 { font-size: 13pt; color: var(--navy); margin: 7mm 0 2mm; }
+  .sub { color: var(--muted); margin: 0 0 4mm; }
+  ol, ul { padding-left: 6mm; margin: 0 0 3mm; }
+  li { margin-bottom: 1.5mm; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 9.5pt; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+  .step { border: 1px solid var(--line); border-radius: 2mm; margin: 0 0 3.5mm; break-inside: avoid; }
+  .step h3 { margin: 0; padding: 2mm 3.5mm; font-size: 11.5pt; background: #f8fafc; border-bottom: 1px solid var(--line); display: flex; gap: 3mm; align-items: baseline; }
+  .n { background: var(--navy); color: #fff; border-radius: 1mm; padding: 0 2mm; font-size: 10pt; }
+  .req { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 9pt; }
+  .step table { width: 100%; border-collapse: collapse; }
+  .step td { padding: 1.5mm 3.5mm; vertical-align: top; border-top: 1px solid #eef2f7; }
+  .step td:first-child { width: 20mm; color: var(--muted); font-weight: 600; font-size: 9.5pt; }
+  .say { font-style: italic; }
+  .b { display: inline-block; border: 1px solid var(--navy); color: var(--navy); border-radius: 1mm; padding: 0 1.5mm; font-size: 9.5pt; white-space: nowrap; }
+  .wait { background: #fffbeb; border-left: 3px solid var(--warn); padding: 3mm 4mm; margin: 3mm 0; break-inside: avoid; }
+  .note { background: var(--tint); border-left: 3px solid var(--navy); padding: 3mm 4mm; margin: 3mm 0; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  table.plain { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  table.plain td, table.plain th { border: 1px solid var(--line); padding: 1.5mm 2.5mm; text-align: left; vertical-align: top; }
+  table.plain th { background: #f1f5f9; }
+  .colour { display: inline-block; width: 3mm; height: 3mm; border-radius: 50%; vertical-align: middle; margin-right: 1mm; }
+  @media (max-width: 230mm) { .sheet { margin: 0; padding: 16px; } .cols { grid-template-columns: 1fr; } }
+  @media print { body { background: #fff; } .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; } @page { size: A4; margin: 13mm 14mm; } .break { break-before: page; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <h1>Presenting the prototype: the ten functional requirements</h1>
+  <p class="sub">About 15 minutes. One procurement goes from tender to payment on the live blockchain network, one requirement at a time.
+    The page is <b>http://localhost:3000</b>.</p>
+
+  <h2>Before your lecturer arrives (10 minutes)</h2>
+  <ol>
+    <li><b>Start the system</b> in Terminal and wait for <b>Ready.</b>:<br><code>~/procurement/scripts/start-demo.sh</code></li>
+    <li><b>Have the passwords and codes to hand.</b> Open <code>backend/data/live/demo-accounts.html</code> on the laptop for the
+      passwords. The six-digit codes come from the authenticator app on your phone (scan the QR codes on that page once, beforehand).</li>
+    <li><b>Open http://localhost:3000</b> in Chrome. Make the window wide, or zoom to 110% so it reads well on a projector.</li>
+    <li><b>Log everyone in now</b>, so you never stop for codes during the demo. In the <b>Log in</b> section at the top: the
+      next person is already chosen; type their password, click <span class="b">Next</span>, type the code from your phone,
+      click <span class="b">Log in</span>. Repeat until <b>Logged in:</b> lists all seven (Procurement officer, Alpha Computers,
+      Bravo Tech, Committee member 1, Committee member 2, Inspector, Regulator). Log-ins last 8 hours in that browser tab, so do not close it.</li>
+    <li>In step 3, set <b>Closes in</b> to <b>3</b> minutes. If a tender is already shown at the top from a rehearsal, click
+      <span class="b">Start again</span> first.</li>
+  </ol>
+
+  <div class="note"><b>Reading the results.</b> Every button adds a line under its step, newest at the top, starting with a word:
+    <b>OK</b> it worked · <b>REFUSED</b> the system correctly said no (that is the point of those buttons) ·
+    <b>NO MATCH</b> a document differs from the ledger (also the point) · <b>ALERT</b> the AI raised a risk alert.</div>
+
+  <h2>Opening line</h2>
+  <p class="say">"This is a working prototype. Everything you see is happening on a real Hyperledger Fabric network shared by two
+    organisations, ZPPA and the Office of the Auditor General, with documents on IPFS and an AI risk service. I'll take one tender
+    from publication to payment, one functional requirement at a time."</p>
+
+  <div class="step"><h3><span class="n">1</span>User authentication and role management<span class="req">3.5.1</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Try a wrong password</span>, then <span class="b">A bidder tries to open the user list</span></td></tr>
+    <tr><td>You see</td><td>Refused (401) "Email or password is incorrect", then Refused (403) "Your role does not allow this action".</td></tr>
+    <tr><td>Say</td><td class="say">"Everyone signs in with a password and a one-time code from an authenticator app (point at the <b>Logged in</b> list: I logged them in before you came).
+      Each role sees only its own functions: a bidder cannot reach the administrator's user list."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">2</span>Supplier registration and verification<span class="req">3.5.2</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Company with an expired tax clearance</span>, <span class="b">Company removed from PACRA</span>, <span class="b">Company already registered</span></td></tr>
+    <tr><td>You see</td><td>Three refusals with the reason: "The ZRA tax clearance expired on 30 June 2026", "PACRA lists Delta Construction Limited as deregistered", "Alpha Computers Limited is already registered".</td></tr>
+    <tr><td>Say</td><td class="say">"A company registers with its PACRA number and ZRA TPIN. No account is created unless PACRA confirms the company and ZRA a valid tax clearance.
+      PACRA and ZRA are stand-ins with test records, built to their interfaces."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">3</span>Tender publication on the ledger<span class="req">3.5.3</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Publish the tender</span>, then <span class="b">Check the genuine document</span>, then <span class="b">Check a copy with 30 days changed to 60</span></td></tr>
+    <tr><td>You see</td><td>The tender reference, its <b>document hash</b>, IPFS address, transaction and <b>block number</b>. A countdown starts at the top.
+      Genuine document: <b>OK … matches the ledger</b>. Altered copy: <b>NO MATCH</b>.</td></tr>
+    <tr><td>Say</td><td class="say">"The document is stored on IPFS and its SHA-256 fingerprint and closing time go on the ledger, endorsed by both organisations.
+      Someone changed the delivery from 30 to 60 days in this copy, and the hash no longer matches, so the change is detected."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">4</span>Encrypted (sealed) bid submission<span class="req">3.5.4</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Alpha Computers bids</span>, <span class="b">Bravo Tech bids</span>, <span class="b">Check Alpha's receipt</span>, <span class="b">Check a forged receipt</span></td></tr>
+    <tr><td>You see</td><td>Each bid is <b>sealed</b> with a bidder code (SUP-…) and the encrypted file's hash on the ledger. Receipt: <b>signature valid</b>. Forged receipt: <b>NOT valid</b>.</td></tr>
+    <tr><td>Say</td><td class="say">"Each bid is encrypted with its own AES-256 key before it is stored. Only the encrypted file's hash goes on the ledger,
+      so nobody, not even ZPPA, can read a price before opening. The bidder gets a digitally signed receipt; changing it breaks the signature."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">5a</span>Committee, before closing<span class="req">3.5.5</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Officer appoints the committee</span>, then <span class="b">Try to open now</span></td></tr>
+    <tr><td>You see</td><td>"Committee appointed: Chanda Mwape and Joseph Tembo", then Refused (409): "Opening needs 2 committee approvals on the ledger; it has 0".</td></tr>
+    <tr><td>Say</td><td class="say">"Bids can only be opened after the closing time and with the committee's digital signatures. The ledger enforces this, not the screen."</td></tr></table></div>
+
+  <div class="wait"><b>Wait for the countdown at the top to reach "closed"</b> (about 2 minutes). Use the time to explain the design,
+    or open the full system at <b>http://localhost:5173/public</b> and search for the tender: the same data in the main interface.
+    Once it says <b>closed</b>, go back to step 4 and click <span class="b">After closing: Bravo tries another bid</span>:
+    Refused, "bidding … closed at …". Say: <span class="say">"The chaincode uses the transaction time, so nobody can sneak a bid in late."</span></div>
+
+  <div class="step"><h3><span class="n">5b</span>Opening and evaluation<span class="req">3.5.5</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Member 1 approves opening</span>, <span class="b">Member 2 approves opening</span>, <span class="b">Open the bids</span>,
+      <span class="b">Committee records prices and scores</span>, <span class="b">Recommend the other bid without a reason</span>, <span class="b">Recommend the top-ranked bid</span></td></tr>
+    <tr><td>You see</td><td>Each approval "signed with their own ledger identity" with a block number; each bid "matches its ledger hash"; a ranking table
+      (Alpha about 85, Bravo about 81); the lower bid refused without a written justification; the recommendation with its report hash.</td></tr>
+    <tr><td>Say</td><td class="say">"On opening, every bid is checked against its hash on the ledger, so a swapped file would be caught.
+      Scores are 70% technical and 30% price. The committee can depart from the ranking only with a written reason, and the
+      evaluation report's hash goes on the ledger with the award, so it cannot be changed afterwards."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">6</span>Smart contract award and milestone payment<span class="req">3.5.6</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Officer awards the contract</span>, <span class="b">Officer signs the contract (2 milestones)</span>, <span class="b">Inspector certifies milestone 1</span></td></tr>
+    <tr><td>You see</td><td>The award (K54,000 to Alpha). Usually an <b>ALERT</b> line: the AI scored the award high and payments are held.
+      The contract's hash and two milestones of K27,000. The certificate's hash, then <b>Payment: HELD</b> with the ledger's reason.</td></tr>
+    <tr><td>Say</td><td class="say">"The award and the payment schedule are on the ledger. When the inspector certifies a milestone, the ledger checks it
+      against the terms and would pay through IFMIS at once, but this contract has been flagged as high risk, so the payment is held."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">7</span>AI risk scoring with explanations<span class="req">3.5.7</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Show the AI's score and reasons</span></td></tr>
+    <tr><td>You see</td><td>The alert, its score (often 100 with the demo data) and the reasons in plain English, e.g. "This supplier has won 100% of this buyer's awards",
+      and "This explanation matches the hash recorded on the ledger".</td></tr>
+    <tr><td>Say</td><td class="say">"Three models score each award and contract: a supervised model, an Isolation Forest for unusual patterns, and a model of
+      links between bidders. SHAP turns the score into reasons a person can check. In the demo data Alpha has won almost everything, which is
+      exactly the pattern the AI is meant to notice. The AI never blocks anything by itself: it holds the money until a person decides."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">8</span>Alert review and audit trail<span class="req">3.5.8</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Regulator decides "monitor"</span>, <span class="b">Officer retries the held payment</span>, <span class="b">Show the full history</span></td></tr>
+    <tr><td>You see</td><td>The decision's hash signed on the ledger; then <b>Paid through IFMIS: IFMIS-2026-…</b>; then about 15 recorded steps, each with its time and transaction.</td></tr>
+    <tr><td>Say</td><td class="say">"The regulator records a decision with a reason, signed on the ledger with their own identity. With the alert reviewed, the
+      payment goes through and its IFMIS reference is recorded. The regulator can see the whole history of any procurement, from publication to payment."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">9</span>Public verification portal and open data<span class="req">3.5.9</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Search as the public</span>, <span class="b">Check the completion certificate</span>, <span class="b">Check a certificate with 40 changed to 38</span>, <span class="b">Download OCDS</span></td></tr>
+    <tr><td>You see</td><td>The tender, contract and payment found without signing in; the genuine certificate <b>matches</b>, the altered one <b>does NOT</b>; a JSON file downloads.</td></tr>
+    <tr><td>Say</td><td class="say">"Anyone can check public spending without an account, and can check any published document against the ledger. The data
+      downloads in the Open Contracting Data Standard. Companies are named, as in award notices, but no people and no bid contents."</td></tr></table></div>
+
+  <div class="step"><h3><span class="n">10</span>Reporting and notifications<span class="req">3.5.10</span></h3><table>
+    <tr><td>Click</td><td><span class="b">Procurement report (PDF)</span>, <span class="b">Payment report (spreadsheet)</span>, <span class="b">Show SMS messages sent</span>, then <b>Open the e-mail inbox</b></td></tr>
+    <tr><td>You see</td><td>The PDF and spreadsheet download (open the PDF to show it); the SMS messages sent; the inbox with the award and payment e-mails.</td></tr>
+    <tr><td>Say</td><td class="say">"Reports are built from the ledger and the database when you ask for them. Key events send e-mails and text messages;
+      the SMS gateway is a stand-in for the prototype."</td></tr></table></div>
+
+  <h2>Closing line</h2>
+  <p class="say">"That was all ten functional requirements on the live network. Behind this page there is also the full interface for each role, at
+    localhost:5173, and 323 automated tests plus a 77-check system test that runs the same procurement automatically."</p>
+
+  <h2 class="break">If something goes wrong</h2>
+  <table class="plain">
+    <tr><th>What happens</th><th>What to do</th></tr>
+    <tr><td>"Log in as … first (top of the page)"</td><td>That person is not logged in (or their session ended). Scroll up, log them in, then click the button again.</td></tr>
+    <tr><td>"That code is not valid"</td><td>Wait for the next code on your phone: each code works only once.</td></tr>
+    <tr><td>A line saying "Publish the tender in step 3 first" (or similar)</td><td>A step was skipped. Do the step it names, then try again.</td></tr>
+    <tr><td>"Opening needs 2 committee approvals" after closing</td><td>Click both <span class="b">approves opening</span> buttons first.</td></tr>
+    <tr><td>Step 7 says "no alert" and step 6 shows "paid"</td><td>The AI scored the award below 70: say so, skip "decides monitor" and "retries", and go on to <span class="b">Show the full history</span>.</td></tr>
+    <tr><td>A button does nothing or the page says it cannot connect</td><td>In Terminal run <code>~/procurement/scripts/start-demo.sh</code> again, then reload the page (your log-ins are kept).</td></tr>
+    <tr><td>You want to run it again</td><td>Click <span class="b">Start again</span> next to the tender at the top. Everyone stays logged in.</td></tr>
+  </table>
+
+  <h2>Questions your lecturer may ask</h2>
+  <table class="plain">
+    <tr><th>Question</th><th>Short answer</th></tr>
+    <tr><td>Is this real blockchain or a simulation?</td><td>Real: Hyperledger Fabric 2.5 with two organisations' peers and an orderer, in Docker. The block numbers are real blocks.</td></tr>
+    <tr><td>What stops ZPPA changing a record?</td><td>Every write needs endorsement from both ZPPA and the Auditor General, and documents are checked against their hashes.</td></tr>
+    <tr><td>Can the server read bids before opening?</td><td>By default the server holds the key until opening. An optional mode splits the key among the committee (Shamir's secret sharing), so no one can open bids alone.</td></tr>
+    <tr><td>How good is the AI?</td><td>ROC-AUC 0.991 on held-out test data that includes synthetic risky cases, so real-world accuracy would be lower; that is why a regulator, not the AI, decides.</td></tr>
+    <tr><td>Why stand-ins for PACRA, ZRA and IFMIS?</td><td>The real services are not open to students. The stand-ins use the same kind of interface and can be replaced by changing a URL.</td></tr>
+  </table>
+</div>
+</body>
+</html>

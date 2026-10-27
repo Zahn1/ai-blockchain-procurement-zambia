@@ -4,163 +4,129 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prototype: the ten functional requirements</title>
+<link rel="icon" href="data:,">
 <style>
-  :root { --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --bg: #f8fafc; --navy: #1e3a8a; --ok: #047857; --bad: #b91c1c; --warn: #b45309; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
-  .bar { max-width: 980px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
-  .bar h1 { font-size: 17px; margin: 0; }
-  .people { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; background: #fff; color: var(--muted); cursor: pointer; }
-  .chip.on { border-color: var(--ok); color: var(--ok); }
-  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
-  .intro { color: var(--muted); margin: 0 0 16px; }
-  .story { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; margin-bottom: 18px; font-size: 14px; }
-  section { background: #fff; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 16px; }
-  section > h2 { margin: 0; padding: 12px 16px; font-size: 16px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: baseline; }
-  .num { background: var(--navy); color: #fff; border-radius: 4px; padding: 0 7px; font-size: 13px; }
-  .req { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); }
-  .body { padding: 12px 16px 16px; }
-  .what { margin: 0 0 10px; color: var(--muted); }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-  button { font: inherit; font-size: 14px; border: 1px solid var(--navy); background: var(--navy); color: #fff; border-radius: 5px; padding: 6px 12px; cursor: pointer; }
-  button.alt { background: #fff; color: var(--navy); }
-  button:disabled { opacity: .5; cursor: not-allowed; }
-  .who { font-size: 12px; color: var(--muted); }
-  .out { margin-top: 10px; display: grid; gap: 6px; }
-  .msg { border-left: 4px solid var(--line); background: #f1f5f9; padding: 7px 10px; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
-  .msg.ok { border-color: var(--ok); background: #ecfdf5; }
-  .msg.bad { border-color: var(--bad); background: #fef2f2; }
-  .msg.warn { border-color: var(--warn); background: #fffbeb; }
-  code, .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
-  input, textarea, select { font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
-  textarea { width: 100%; }
-  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
-  td, th { border-bottom: 1px solid #e2e8f0; padding: 5px 6px; text-align: left; vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; }
-  dialog { border: 1px solid var(--line); border-radius: 8px; padding: 0; width: min(420px, 92vw); }
-  dialog form { padding: 18px; display: grid; gap: 10px; }
-  dialog h3 { margin: 0; }
-  .count { font-weight: 600; }
-  :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+  :root { color-scheme: light; }
+  body { background: #fff; color: #000; font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 12px; line-height: 1.4; }
+  section { border-top: 1px solid #999; padding: 8px 0 12px; }
+  button { margin: 2px 4px 2px 0; }
+  .out p { margin: 4px 0; font-size: 14px; }
+  .ok b:first-child { color: green; } .bad b:first-child { color: #b00; } .warn b:first-child { color: #a60; }
+  code, .mono { font-size: 13px; }
+  table { border-collapse: collapse; font-size: 14px; } td, th { border: 1px solid #ccc; padding: 2px 6px; text-align: left; }
 </style>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <h1>Transparent Procurement · the ten functional requirements</h1>
-    <div class="people" id="people" aria-label="Who is signed in"></div>
-  </div>
-</header>
+<h1>Transparent Procurement prototype</h1>
+<p>The ten functional requirements, run on the live system (Hyperledger Fabric, IPFS, PostgreSQL and the AI service).</p>
 
-<main>
-  <p class="intro">A guided run of one procurement on the live system (Hyperledger Fabric with ZPPA and the Office of the
-    Auditor General, IPFS, PostgreSQL and the AI risk service). Work down the page: each step shows one requirement.
-    When a step needs a person who is not signed in yet, you are asked for their password and authenticator code once.</p>
-  <div class="story" id="story">No tender yet: start at step 3.</div>
+<section id="login"><h2>Log in</h2>
+  <p>Each person logs in with a password and the 6-digit code from their authenticator app. Log everyone in before starting.</p>
+  <form id="loginForm">
+    <input type="text" id="signinUser" autocomplete="username" hidden>
+    <label>Person <select id="signinWho"></select></label>
+    <label>Password <input id="signinPw" type="password" autocomplete="current-password" required></label>
+    <span id="codeRow" hidden><label>Code <input id="signinCode" inputmode="numeric" maxlength="6" size="7" autocomplete="one-time-code"></label></span>
+    <button id="signinGo">Next</button>
+  </form>
+  <div id="setupRow" hidden><p>First log-in: scan this with the authenticator app, then enter its code.</p><img id="setupQr" alt="QR code for the authenticator app" width="160" height="160"></div>
+  <p id="signinErr" hidden></p>
+  <p>Logged in: <span id="people">nobody yet</span></p>
+</section>
+  <p><b>Tender:</b> <span id="story">none yet (step 3)</span></p>
 
   <!-- 3.5.1 -->
-  <section id="s1"><h2><span class="num">1</span>User authentication and role management<span class="req">3.5.1</span></h2><div class="body">
-    <p class="what">Everyone signs in with a password and a one-time code from an authenticator app, and each role can use only its own functions.</p>
-    <div class="row"><button data-act="signInAny">Sign someone in</button><button class="alt" data-act="wrongPassword">Try a wrong password</button>
-      <button class="alt" data-act="bidderAdmin">A bidder tries to open the user list</button></div>
-    <div class="out" id="o1"></div>
+  <section id="s1"><h2>1. User authentication and role management (3.5.1)</h2><div>
+    <p>Everyone signs in with a password and a one-time code from an authenticator app, and each role can use only its own functions.</p>
+    <p><button data-act="wrongPassword">Try a wrong password</button>
+      <button data-act="bidderAdmin">A bidder tries to open the user list</button></p>
+    <div class="out" id="o1"></p>
   </div></section>
 
   <!-- 3.5.2 -->
-  <section id="s2"><h2><span class="num">2</span>Supplier registration and verification<span class="req">3.5.2</span></h2><div class="body">
-    <p class="what">A company registers with its PACRA number and ZRA TPIN. No account is created unless PACRA confirms the company and ZRA a valid tax clearance.</p>
-    <div class="row"><button class="alt" data-act="reg" data-case="expired">Company with an expired tax clearance</button>
-      <button class="alt" data-act="reg" data-case="deregistered">Company removed from PACRA</button>
-      <button class="alt" data-act="reg" data-case="duplicate">Company already registered</button></div>
-    <div class="out" id="o2"></div>
+  <section id="s2"><h2>2. Supplier registration and verification (3.5.2)</h2><div>
+    <p>A company registers with its PACRA number and ZRA TPIN. No account is created unless PACRA confirms the company and ZRA a valid tax clearance.</p>
+    <p><button data-act="reg" data-case="expired">Company with an expired tax clearance</button>
+      <button data-act="reg" data-case="deregistered">Company removed from PACRA</button>
+      <button data-act="reg" data-case="duplicate">Company already registered</button></p>
+    <div class="out" id="o2"></p>
   </div></section>
 
   <!-- 3.5.3 -->
-  <section id="s3"><h2><span class="num">3</span>Tender publication on the ledger<span class="req">3.5.3</span></h2><div class="body">
-    <p class="what">The officer publishes a tender. Its document goes to IPFS and the document's SHA-256 hash and closing time go on the ledger, so any later change is detected.</p>
-    <div class="row"><label>Closes in <select id="closeMins"><option>2</option><option selected>3</option><option>5</option></select> minutes</label>
-      <button data-act="publish">Publish the tender</button></div>
-    <div class="row"><button class="alt" data-act="verifyTender" data-copy="genuine">Check the genuine document</button>
-      <button class="alt" data-act="verifyTender" data-copy="altered">Check a copy with 30 days changed to 60</button></div>
-    <div class="out" id="o3"></div>
+  <section id="s3"><h2>3. Tender publication on the ledger (3.5.3)</h2><div>
+    <p>The officer publishes a tender. Its document goes to IPFS and the document's SHA-256 hash and closing time go on the ledger, so any later change is detected.</p>
+    <p><label>Closes in <select id="closeMins"><option>2</option><option selected>3</option><option>5</option></select> minutes</label>
+      <button data-act="publish">Publish the tender</button></p>
+    <p><button data-act="verifyTender" data-copy="genuine">Check the genuine document</button>
+      <button data-act="verifyTender" data-copy="altered">Check a copy with 30 days changed to 60</button></p>
+    <div class="out" id="o3"></p>
   </div></section>
 
   <!-- 3.5.4 -->
-  <section id="s4"><h2><span class="num">4</span>Encrypted (sealed) bid submission<span class="req">3.5.4</span></h2><div class="body">
-    <p class="what">Each bid is encrypted with its own AES-256 key before storage; only the encrypted file's hash goes on the ledger. The bidder gets a signed receipt. Bids after the closing time are refused.</p>
-    <div class="row"><button data-act="bid" data-who="alpha">Alpha Computers bids</button><button data-act="bid" data-who="bravo">Bravo Tech bids</button>
-      <button class="alt" data-act="checkReceipt">Check Alpha's receipt</button><button class="alt" data-act="forgeReceipt">Check a forged receipt</button></div>
-    <div class="row"><button class="alt" data-act="lateBid">After closing: Bravo tries another bid</button></div>
-    <div class="out" id="o4"></div>
+  <section id="s4"><h2>4. Encrypted (sealed) bid submission (3.5.4)</h2><div>
+    <p>Each bid is encrypted with its own AES-256 key before storage; only the encrypted file's hash goes on the ledger. The bidder gets a signed receipt. Bids after the closing time are refused.</p>
+    <p><button data-act="bid" data-who="alpha">Alpha Computers bids</button><button data-act="bid" data-who="bravo">Bravo Tech bids</button>
+      <button data-act="checkReceipt">Check Alpha's receipt</button><button data-act="forgeReceipt">Check a forged receipt</button></p>
+    <p><button data-act="lateBid">After closing: Bravo tries another bid</button></p>
+    <div class="out" id="o4"></p>
   </div></section>
 
   <!-- 3.5.5 -->
-  <section id="s5"><h2><span class="num">5</span>Bid opening and evaluation<span class="req">3.5.5</span></h2><div class="body">
-    <p class="what">Bids open only after the closing time and with the digital signatures of the committee on the ledger. Each bid is checked against its hash, scored (70% technical, 30% price), and a departure from the ranking needs a written reason.</p>
-    <div class="row"><button data-act="appoint">Officer appoints the committee</button><button class="alt" data-act="openEarly">Try to open now</button></div>
-    <div class="row"><button data-act="approve" data-who="m1">Member 1 approves opening</button><button data-act="approve" data-who="m2">Member 2 approves opening</button>
-      <button data-act="openBids">Open the bids</button></div>
-    <div class="row"><button data-act="score">Committee records prices and scores</button><button class="alt" data-act="departNoReason">Recommend the other bid without a reason</button>
-      <button data-act="recommend">Recommend the top-ranked bid</button></div>
-    <div class="out" id="o5"></div>
+  <section id="s5"><h2>5. Bid opening and evaluation (3.5.5)</h2><div>
+    <p>Bids open only after the closing time and with the digital signatures of the committee on the ledger. Each bid is checked against its hash, scored (70% technical, 30% price), and a departure from the ranking needs a written reason.</p>
+    <p><button data-act="appoint">Officer appoints the committee</button><button data-act="openEarly">Try to open now</button></p>
+    <p><button data-act="approve" data-who="m1">Member 1 approves opening</button><button data-act="approve" data-who="m2">Member 2 approves opening</button>
+      <button data-act="openBids">Open the bids</button></p>
+    <p><button data-act="score">Committee records prices and scores</button><button data-act="departNoReason">Recommend the other bid without a reason</button>
+      <button data-act="recommend">Recommend the top-ranked bid</button></p>
+    <div class="out" id="o5"></p>
   </div></section>
 
   <!-- 3.5.6 -->
-  <section id="s6"><h2><span class="num">6</span>Smart contract award and milestone payment<span class="req">3.5.6</span></h2><div class="body">
-    <p class="what">The award and the signed contract's payment schedule go on the ledger. When the inspector certifies a milestone, the ledger checks it against the terms and, unless the contract is flagged as high risk, payment goes to IFMIS and its reference is recorded.</p>
-    <div class="row"><button data-act="award">Officer awards the contract</button><button data-act="sign">Officer signs the contract (2 milestones)</button>
-      <button data-act="certify">Inspector certifies milestone 1</button></div>
-    <div class="out" id="o6"></div>
+  <section id="s6"><h2>6. Smart contract award and milestone payment (3.5.6)</h2><div>
+    <p>The award and the signed contract's payment schedule go on the ledger. When the inspector certifies a milestone, the ledger checks it against the terms and, unless the contract is flagged as high risk, payment goes to IFMIS and its reference is recorded.</p>
+    <p><button data-act="award">Officer awards the contract</button><button data-act="sign">Officer signs the contract (2 milestones)</button>
+      <button data-act="certify">Inspector certifies milestone 1</button></p>
+    <div class="out" id="o6"></p>
   </div></section>
 
   <!-- 3.5.7 -->
-  <section id="s7"><h2><span class="num">7</span>AI risk scoring with explanations<span class="req">3.5.7</span></h2><div class="body">
-    <p class="what">The AI scores each award and contract (supervised model, Isolation Forest and a bidder-network model). A score of 70 or more raises an alert on the ledger, with the main reasons in plain English.</p>
-    <div class="row"><button data-act="showRisk">Show the AI's score and reasons</button></div>
-    <div class="out" id="o7"></div>
+  <section id="s7"><h2>7. AI risk scoring with explanations (3.5.7)</h2><div>
+    <p>The AI scores each award and contract (supervised model, Isolation Forest and a bidder-network model). A score of 70 or more raises an alert on the ledger, with the main reasons in plain English.</p>
+    <p><button data-act="showRisk">Show the AI's score and reasons</button></p>
+    <div class="out" id="o7"></p>
   </div></section>
 
   <!-- 3.5.8 -->
-  <section id="s8"><h2><span class="num">8</span>Alert review and audit trail<span class="req">3.5.8</span></h2><div class="body">
-    <p class="what">A regulator records a decision on each alert with a reason; the decision's hash is signed on the ledger. The regulator can see the complete history of any procurement.</p>
-    <label for="reason" class="who">Regulator's reason</label>
-    <textarea id="reason" rows="2">Reviewed the bidders and prices against the estimate; keep watching this supplier.</textarea>
-    <div class="row"><button data-act="decide">Regulator decides "monitor"</button><button data-act="retryPay">Officer retries the held payment</button>
-      <button class="alt" data-act="history">Show the full history</button></div>
-    <div class="out" id="o8"></div>
+  <section id="s8"><h2>8. Alert review and audit trail (3.5.8)</h2><div>
+    <p>A regulator records a decision on each alert with a reason; the decision's hash is signed on the ledger. The regulator can see the complete history of any procurement.</p>
+    <label for="reason">Regulator's reason</label><br>
+    <textarea id="reason" rows="2" cols="80">Reviewed the bidders and prices against the estimate; keep watching this supplier.</textarea>
+    <p><button data-act="decide">Regulator decides "monitor"</button><button data-act="retryPay">Officer retries the held payment</button>
+      <button data-act="history">Show the full history</button></p>
+    <div class="out" id="o8"></p>
   </div></section>
 
   <!-- 3.5.9 -->
-  <section id="s9"><h2><span class="num">9</span>Public verification portal and open data<span class="req">3.5.9</span></h2><div class="body">
-    <p class="what">Anyone, without signing in, can find tenders, contracts and payments, check a document against the ledger, and download the data in the Open Contracting Data Standard (OCDS). No bid contents or personal data are shown.</p>
-    <div class="row"><button data-act="publicSearch">Search as the public</button><button class="alt" data-act="verifyCert" data-copy="genuine">Check the completion certificate</button>
-      <button class="alt" data-act="verifyCert" data-copy="altered">Check a certificate with 40 changed to 38</button><button class="alt" data-act="ocds">Download OCDS</button></div>
-    <div class="out" id="o9"></div>
+  <section id="s9"><h2>9. Public verification portal and open data (3.5.9)</h2><div>
+    <p>Anyone, without signing in, can find tenders, contracts and payments, check a document against the ledger, and download the data in the Open Contracting Data Standard (OCDS). No bid contents or personal data are shown.</p>
+    <p><button data-act="publicSearch">Search as the public</button><button data-act="verifyCert" data-copy="genuine">Check the completion certificate</button>
+      <button data-act="verifyCert" data-copy="altered">Check a certificate with 40 changed to 38</button><button data-act="ocds">Download OCDS</button></p>
+    <div class="out" id="o9"></p>
   </div></section>
 
   <!-- 3.5.10 -->
-  <section id="s10"><h2><span class="num">10</span>Reporting and notifications<span class="req">3.5.10</span></h2><div class="body">
-    <p class="what">Procurement, payment and alert reports in PDF and spreadsheet format, and e-mail and SMS notifications of key events.</p>
-    <div class="row"><button data-act="report" data-kind="procurement" data-format="pdf">Procurement report (PDF)</button>
-      <button class="alt" data-act="report" data-kind="payments" data-format="xlsx">Payment report (spreadsheet)</button>
-      <button class="alt" data-act="report" data-kind="alerts" data-format="pdf">Alert report (PDF)</button>
-      <button class="alt" data-act="sms">Show SMS messages sent</button>
-      <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">Open the e-mail inbox</a></div>
-    <div class="out" id="o10"></div>
+  <section id="s10"><h2>10. Reporting and notifications (3.5.10)</h2><div>
+    <p>Procurement, payment and alert reports in PDF and spreadsheet format, and e-mail and SMS notifications of key events.</p>
+    <p><button data-act="report" data-kind="procurement" data-format="pdf">Procurement report (PDF)</button>
+      <button data-act="report" data-kind="payments" data-format="xlsx">Payment report (spreadsheet)</button>
+      <button data-act="report" data-kind="alerts" data-format="pdf">Alert report (PDF)</button>
+      <button data-act="sms">Show SMS messages sent</button>
+      <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">Open the e-mail inbox</a></p>
+    <div class="out" id="o10"></p>
   </div></section>
-</main>
 
-<dialog id="signin"><form method="dialog" id="signinForm">
-  <h3 id="signinTitle">Sign in</h3>
-  <label>Person <select id="signinWho"></select></label>
-  <label>Password <input id="signinPw" type="password" autocomplete="current-password" required></label>
-  <label id="codeRow" hidden>Code from the authenticator app <input id="signinCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
-  <div id="setupRow" hidden><p class="who">First sign-in: scan this with the authenticator app, then enter the code.</p><img id="setupQr" alt="QR code for the authenticator app" width="180" height="180"></div>
-  <div class="msg bad" id="signinErr" hidden></div>
-  <div class="row"><button id="signinGo" value="default">Continue</button><button class="alt" value="cancel" formnovalidate>Cancel</button></div>
-</form></dialog>
+
 
 <script>
 'use strict';
@@ -198,7 +164,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const short = (h, n = 16) => (h ? `${String(h).slice(0, n)}…` : '–');
 const kwacha = (ngwee) => `K${(Number(ngwee) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })}`;
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lusaka' }) : '–');
-function say(out, tone, html) { const d = document.createElement('div'); d.className = `msg ${tone}`; d.innerHTML = html; $(out).prepend(d); }
+const LABEL = { ok: 'OK', bad: 'NO', warn: 'ALERT' };
+function say(out, tone, html) {
+  const d = document.createElement('p');
+  d.className = `msg ${tone}`;
+  const label = tone === 'bad' && /NOT match/.test(html) ? 'NO MATCH' : /Refused/.test(html) && tone === 'ok' ? 'REFUSED' : LABEL[tone];
+  d.innerHTML = `<b>${label}</b> ${html}`;
+  $(out).prepend(d);
+}
 const need = (cond, text) => { if (!cond) throw new Error(text); };
 
 async function api(path, { method, body, form, as } = {}) {
@@ -218,29 +191,30 @@ function upload(path, as, fields, name, text, file) {
 }
 const refusal = (r) => `<b>Refused (${r.status})</b>: ${esc(r.error)}${r.data?.problems ? `<br>${r.data.problems.map(esc).join('<br>')}` : ''}`;
 
-// ---- Sign-in -----------------------------------------------------------------------------------------------------
+// ---- Log in -------------------------------------------------------------------------------------------------------
 function saveSessions() { sessionStorage.setItem(KEY, JSON.stringify(sessions)); showPeople(); }
 function showPeople() {
-  $('people').innerHTML = Object.entries(PEOPLE).map(([k, [, label]]) =>
-    `<button class="chip ${sessions[k] ? 'on' : ''}" data-person="${k}" title="${sessions[k] ? 'Signed in' : 'Not signed in: click to sign in'}">${sessions[k] ? '✓ ' : ''}${esc(label.split(' (')[0].replace('Bidder: ', ''))}</button>`).join('');
+  const names = Object.entries(PEOPLE).filter(([k]) => sessions[k]).map(([, [, label]]) => label);
+  $('people').textContent = names.length ? names.join(', ') : 'nobody yet';
+  const next = Object.keys(PEOPLE).find((k) => !sessions[k]);
+  if (next && !step) $('signinWho').value = next;
+  $('signinUser').value = PEOPLE[$('signinWho').value]?.[0] ?? '';
 }
-let pending = null;
 function sessionFor(who) {
   if (sessions[who]) return Promise.resolve(sessions[who].token);
-  return new Promise((resolve, reject) => { pending = { resolve, reject }; openSignIn(who); });
+  $('signinWho').value = who;
+  return Promise.reject(new Error(`Log in as ${PEOPLE[who][1]} first (top of the page).`));
 }
 let step = null;
-function openSignIn(who) {
-  $('signinWho').innerHTML = Object.entries(PEOPLE).map(([k, [email, label]]) => `<option value="${k}" ${k === who ? 'selected' : ''}>${esc(label)} · ${esc(email)}</option>`).join('');
-  $('signinTitle').textContent = 'Sign in';
-  $('signinPw').value = ''; $('signinCode').value = '';
-  $('codeRow').hidden = true; $('setupRow').hidden = true; $('signinErr').hidden = true; $('signinPw').disabled = false; $('signinWho').disabled = false;
+function resetLogin() {
   step = null;
-  $('signin').showModal();
-  $('signinPw').focus();
+  $('signinPw').value = ''; $('signinCode').value = '';
+  $('signinPw').disabled = false; $('signinWho').disabled = false;
+  $('codeRow').hidden = true; $('setupRow').hidden = true; $('signinGo').textContent = 'Next';
 }
-$('signinForm').addEventListener('submit', async (e) => {
-  if (e.submitter?.value === 'cancel') { if (pending) { pending.reject(new Error('Sign-in cancelled.')); pending = null; } return; }
+$('signinWho').innerHTML = Object.entries(PEOPLE).map(([k, [email, label]]) => `<option value="${k}">${esc(label)} (${esc(email)})</option>`).join('');
+$('signinWho').addEventListener('change', () => { $('signinUser').value = PEOPLE[$('signinWho').value][0]; });
+$('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const who = $('signinWho').value;
   const [email] = PEOPLE[who];
@@ -251,7 +225,7 @@ $('signinForm').addEventListener('submit', async (e) => {
       need(r.ok, r.error);
       step = r.data;
       $('signinPw').disabled = true; $('signinWho').disabled = true;
-      $('codeRow').hidden = false;
+      $('codeRow').hidden = false; $('signinGo').textContent = 'Log in';
       if (r.data.next === 'setup') { $('setupRow').hidden = false; $('setupQr').src = r.data.qr; }
       $('signinCode').focus();
       return;
@@ -259,25 +233,23 @@ $('signinForm').addEventListener('submit', async (e) => {
     const r = await api(step.next === 'setup' ? '/auth/setup' : '/auth/code', { body: { stepToken: step.stepToken, code: $('signinCode').value.trim() } });
     need(r.ok, r.error);
     sessions[who] = { token: r.data.token, user: r.data.user };
+    resetLogin();
     saveSessions();
-    $('signin').close();
-    say('o1', 'ok', `<b>${esc(r.data.user.name)}</b> signed in as <b>${esc(r.data.user.role.toLowerCase())}</b> with password and one-time code.`);
-    if (pending) { pending.resolve(r.data.token); pending = null; }
+    $('signinPw').focus();
   } catch (err) {
     $('signinErr').textContent = err.message; $('signinErr').hidden = false;
-    if (/expired|sign in again/i.test(err.message)) step = null;
+    if (/expired|sign in again/i.test(err.message)) resetLogin();
   }
 });
-$('signin').addEventListener('close', () => { if (pending) { pending.reject(new Error('Sign-in cancelled.')); pending = null; } });
 
 // ---- The story so far --------------------------------------------------------------------------------------------
 let timer = null;
 function showStory() {
-  if (!story.ref) { $('story').textContent = 'No tender yet: start at step 3.'; return; }
+  if (!story.ref) { $('story').textContent = 'none yet (step 3)'; return; }
   const left = Math.round((new Date(story.closing) - Date.now()) / 1000);
-  $('story').innerHTML = `Tender <code>${esc(story.ref)}</code> · ${left > 0 ? `closes in <span class="count">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span>` : '<b>closed</b>: bids can now be opened'}`
+  $('story').innerHTML = `<code>${esc(story.ref)}</code> · ${left > 0 ? `closes in <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>` : '<b>closed</b>: bids can now be opened'}`
     + `${story.bids ? ` · bids ${Object.keys(story.bids).length}` : ''}${story.awardId ? ` · contract <code>${esc(story.awardId)}</code>` : ''}`
-    + ` · <button class="alt" data-act="reset" style="font-size:12px;padding:1px 8px">Start again</button>`;
+    + ` · <button data-act="reset" style="font-size:12px;padding:1px 8px">Start again</button>`;
   clearTimeout(timer);
   if (left > 0) timer = setTimeout(showStory, 1000);
 }
@@ -288,10 +260,9 @@ const ACTIONS = {
   reset() { for (const k of Object.keys(story)) delete story[k]; saveStory(); document.querySelectorAll('.out').forEach((o) => { o.innerHTML = ''; }); },
 
   // 1 · 3.5.1
-  async signInAny() { await sessionFor(Object.keys(PEOPLE).find((k) => !sessions[k]) ?? 'officer'); },
   async wrongPassword() {
     const r = await api('/auth/login', { body: { email: PEOPLE.officer[0], password: 'not-the-password' } });
-    say('o1', 'bad', refusal(r) + '<br><span class="who">Repeated failures lock the account and are written to the audit log.</span>');
+    say('o1', r.ok ? 'bad' : 'ok', r.ok ? 'Unexpected: accepted.' : `Wrong password: ${refusal(r)}<br><span>Repeated failures lock the account and are written to the audit log.</span>`);
   },
   async bidderAdmin() {
     const r = await api('/admin/users', { as: 'alpha' });
@@ -449,7 +420,7 @@ const ACTIONS = {
     if (!alerts.length) { say('o7', 'ok', `The AI scored this award ${story.risk?.score ?? '–'}: below 70, so no alert.`); return; }
     for (const a of alerts) {
       story.alert = { id: a.id, subjectId: a.subjectId };
-      say('o7', 'warn', `Alert <code>${esc(a.id)}</code> on the ${esc(a.subjectType)}: score <b>${a.score}</b> (model ${esc(a.modelVersion)}). Why:<br>${(a.explanation?.reasons ?? []).map((x) => `• ${esc(x.text)}`).join('<br>')}<br><span class="who">${a.explanation?.matchesLedger ? 'This explanation matches the hash recorded on the ledger.' : ''}</span>`);
+      say('o7', 'warn', `Alert <code>${esc(a.id)}</code> on the ${esc(a.subjectType)}: score <b>${a.score}</b> (model ${esc(a.modelVersion)}). Why:<br>${(a.explanation?.reasons ?? []).map((x) => `• ${esc(x.text)}`).join('<br>')}<br><span>${a.explanation?.matchesLedger ? 'This explanation matches the hash recorded on the ledger.' : ''}</span>`);
     }
     saveStory();
   },
@@ -481,7 +452,7 @@ const ACTIONS = {
     const d = r.data;
     say('o9', 'ok', `Found without signing in: ${d.tenders.length} tender, ${d.contracts.length} contract, ${d.payments.length} payment.<br>`
       + `${d.contracts.map((c) => `Contract <code>${esc(c.awardId)}</code> to <b>${esc(c.supplier ?? c.supplierRef)}</b> for ${kwacha(c.value)}, ${c.paid} of ${c.milestones} milestones paid`).join('<br>')}`
-      + `${d.payments.map((p) => `<br>Payment ${kwacha(p.amount)} · IFMIS <code>${esc(p.ifmisRef)}</code>`).join('')}<br><span class="who">No people's names and no bid contents are published.</span>`);
+      + `${d.payments.map((p) => `<br>Payment ${kwacha(p.amount)} · IFMIS <code>${esc(p.ifmisRef)}</code>`).join('')}<br><span>No people's names and no bid contents are published.</span>`);
   },
   async verifyCert(btn) {
     need(story.awardId, 'Certify milestone 1 in step 6 first.');
@@ -520,8 +491,6 @@ const ACTIONS = {
 };
 
 document.addEventListener('click', async (e) => {
-  const person = e.target.closest('[data-person]');
-  if (person) { if (!sessions[person.dataset.person]) sessionFor(person.dataset.person).catch(() => {}); return; }
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const out = btn.closest('section')?.querySelector('.out')?.id ?? 'o1';
