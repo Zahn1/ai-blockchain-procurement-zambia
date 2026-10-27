@@ -34,8 +34,8 @@
   <h2>How the prototype works</h2>
   <ul>
     <li>Each person <b>logs in</b> with email, password and the 6-digit code from the authenticator app, and sees <b>only their own role's pages</b> in the blue menu bar.</li>
-    <li>The <b>User</b> menu at the top right switches between everyone you have logged in, and <b>Public (not logged in)</b> shows what anyone can see without an account. Switching does not log anyone out.</li>
-    <li>Results appear as a box starting with <b>OK</b>, <b>REFUSED</b> (the system correctly said no), <b>NO MATCH</b> (an altered document was caught) or <b>ALERT</b> (the AI flagged a risk).</li>
+    <li>The <b>user menu</b> at the top right switches between everyone you have logged in, and <b>Public (not logged in)</b> shows what anyone can see without an account. Switching does not log anyone out.</li>
+    <li>Statuses show as coloured tags (Open, Sealed, Paid, Held, Monitor…). Results appear as a box starting with <b>OK</b>, <b>REFUSED</b> (the system correctly said no), <b>NO MATCH</b> (an altered document was caught) or <b>ALERT</b> (the AI flagged a risk).</li>
   </ul>
 
   <h2>Before your lecturer arrives (10 minutes)</h2>
@@ -43,7 +43,7 @@
     <li>In Terminal run <code>~/procurement/scripts/start-demo.sh</code> and wait for <b>Ready.</b></li>
     <li>Open <code>backend/data/live/demo-accounts.html</code> for the passwords. The codes come from your phone's authenticator app (scan the QR codes on that page once, beforehand).</li>
     <li>Open <b>http://localhost:3000</b> in Chrome (zoom to 110–125% for a projector).</li>
-    <li><b>Log in these seven people</b>, one after another. After the first, use <b>+ Log in another</b> at the top right each time:
+    <li><b>Log in these seven people</b>, one after another. After the first, use <b>+ Add</b> at the top right each time:
       <table>
         <tr><th>Email</th><th>Who</th></tr>
         <tr><td><code>officer@moh.test</code></td><td>Procurement officer, Ministry of Health</td></tr>
@@ -70,7 +70,7 @@
     <tr><td>1</td><td><span class="who">Public</span> → Log in</td>
       <td>Type <code>officer@moh.test</code> and a wrong password, click <b>Next</b>.</td>
       <td><b>3.5.1</b> REFUSED. <span class="say">"Logging in needs a password and then a one-time code from an authenticator app."</span>
-        Then switch between <b>Officer</b> and <b>Alpha</b> in the User menu: <span class="say">"Each role sees only its own pages."</span></td></tr>
+        Then switch between <b>Officer</b> and <b>Alpha</b> in the user menu: <span class="say">"Each role sees only its own pages."</span></td></tr>
 
     <tr><td>2</td><td><span class="who">Public</span> → Register</td>
       <td>PACRA <code>120260000105</code>, TPIN <code>1000000105</code>, any name, email and a 10-character password. <b>Register</b>.</td>

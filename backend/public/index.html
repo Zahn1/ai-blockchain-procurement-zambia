@@ -6,30 +6,66 @@
 <title>Transparent Procurement</title>
 <link rel="icon" href="data:,">
 <style>
-  :root { color-scheme: light; }
-  body { margin: 0; background: #fff; color: #000; font: 15px/1.4 Arial, sans-serif; }
-  header { background: #1e3a8a; color: #fff; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
-  header b { font-size: 16px; margin-right: 8px; }
-  header a { color: #fff; text-decoration: none; padding: 2px 0; }
-  header a.on { border-bottom: 2px solid #fff; }
-  header .user { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 14px; }
-  main { max-width: 960px; margin: 0 auto; padding: 12px 16px 40px; }
-  h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 22px; }
-  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 6px 0; }
-  td, th { border: 1px solid #ccc; padding: 4px 6px; text-align: left; vertical-align: top; }
-  th { background: #f2f2f2; }
-  form p { margin: 6px 0; }
-  label { display: inline-block; min-width: 150px; }
-  .msg { padding: 6px 8px; margin: 8px 0; border: 1px solid #ccc; background: #f7f7f7; white-space: pre-wrap; word-break: break-word; }
-  .msg.ok { border-color: #2e7d32; } .msg.bad { border-color: #c62828; } .msg.warn { border-color: #b45309; }
-  .msg b:first-child { margin-right: 6px; }
-  .muted { color: #555; font-size: 13px; }
-  code { font-size: 13px; }
+  :root { color-scheme: light; --navy: #1e3a8a; --navy-dark: #172f6e; --ink: #0f172a; --muted: #475569; --line: #e2e8f0; --bg: #f1f5f9;
+    --ok: #047857; --ok-bg: #ecfdf5; --bad: #b91c1c; --bad-bg: #fef2f2; --warn: #b45309; --warn-bg: #fffbeb; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; } /* form rows are flex; keep hidden steps hidden */
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  header { background: var(--navy); color: #fff; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; min-height: 58px;
+    box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; white-space: nowrap; }
+  .brand svg { width: 26px; height: 26px; }
+  .brand small { display: block; white-space: nowrap; font-weight: 400; font-size: 11px; opacity: .8; }
+  nav { display: flex; flex-wrap: wrap; gap: 2px; }
+  nav a { color: #dbe4ff; text-decoration: none; padding: 7px 12px; border-radius: 6px; font-size: 14px; font-weight: 500; }
+  nav a:hover { background: rgb(255 255 255 / .1); color: #fff; }
+  nav a.on { background: #fff; color: var(--navy); }
+  header .user { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 13px; }
+  header .user a { color: #dbe4ff; text-decoration: none; }
+  header .user a:hover { color: #fff; text-decoration: underline; }
+  header .user select { max-width: 250px; background: var(--navy-dark); color: #fff; border: 1px solid rgb(255 255 255 / .3); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  header label { color: #dbe4ff; }
+  main { max-width: 1000px; margin: 24px auto 48px; padding: 24px 28px 28px; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h1 + p { color: var(--muted); margin-top: 0; }
+  h2 { font-size: 16px; margin: 26px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+  a { color: var(--navy); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th { background: #f8fafc; color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  td, th { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td, table tr:hover td { background: #fafcff; }
+  form p { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  label { min-width: 170px; font-weight: 500; font-size: 14px; color: #334155; }
+  input, select, textarea { font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; }
+  input:focus, select:focus { outline: 2px solid #93b4ff; outline-offset: 0; border-color: var(--navy); }
+  input[type=file] { padding: 5px; border-style: dashed; }
+  button { font: inherit; font-size: 14px; font-weight: 600; background: var(--navy); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; cursor: pointer; }
+  button:hover { background: var(--navy-dark); }
+  td button, td form button { padding: 5px 12px; font-size: 13px; }
+  #actions button { margin: 0 6px 6px 0; }
+  .msg { padding: 10px 14px; margin: 12px 0; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 6px; background: #f8fafc;
+    white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+  .msg.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+  .msg.bad { border-left-color: var(--bad); background: var(--bad-bg); }
+  .msg.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+  .msg b:first-child { display: inline-block; font-size: 11px; letter-spacing: .05em; color: #fff; background: var(--muted); border-radius: 4px; padding: 1px 7px; margin-right: 8px; vertical-align: 1px; }
+  .msg.ok b:first-child { background: var(--ok); } .msg.bad b:first-child { background: var(--bad); } .msg.warn b:first-child { background: var(--warn); }
+  .msg button { margin-top: 6px; padding: 5px 12px; font-size: 13px; background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; background: #e2e8f0; color: #334155; white-space: nowrap; }
+  .tag.green { background: #d1fae5; color: #065f46; } .tag.amber { background: #fef3c7; color: #92400e; } .tag.red { background: #fee2e2; color: #991b1b; } .tag.blue { background: #dbeafe; color: #1e3a8a; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+  ul { padding-left: 20px; } li { margin: 4px 0; }
+  :focus-visible { outline: 2px solid #93b4ff; outline-offset: 2px; }
+  @media (max-width: 700px) { main { margin: 12px; padding: 16px; } label { min-width: 100%; } header { padding: 8px 12px; } }
 </style>
 </head>
 <body>
 <header>
-  <b>Transparent Procurement</b>
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10l9-6 9 6"/><path d="M5 10v9M9 10v9M15 10v9M19 10v9M3 20h18"/></svg>
+    <span>Transparent Procurement<small>Republic of Zambia · ZPPA and OAG</small></span></div>
   <nav id="nav"></nav>
   <div class="user" id="user"></div>
 </header>
@@ -47,6 +83,11 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'Africa/Lusaka' }) : '–');
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lusaka' });
 const params = () => new URLSearchParams(location.hash.split('?')[1]);
+/** A status as a small coloured tag. */
+const TONE = { opened: 'green', sealed: 'blue', open: 'green', paid: 'green', cleared: 'green', verified: 'green', active: 'green', signed: 'blue', awarded: 'blue', recommended: 'blue', won: 'blue',
+  monitor: 'amber', held: 'amber', referred: 'amber', scoring: 'amber', 'awaiting opening': 'amber', 'under evaluation': 'amber', certified: 'blue',
+  'open for bids': 'green', escalated: 'red', suspended: 'red' };
+const tag = (text) => { const t = String(text); const k = t.toLowerCase(); return `<span class="tag ${k === 'open' && t === 'OPEN' ? 'red' : TONE[k] ?? ''}">${esc(t[0] + t.slice(1).toLowerCase())}</span>`; };
 const ROLE = { OFFICER: 'Procurement officer', SUPPLIER: 'Bidder', COMMITTEE: 'Evaluation committee', INSPECTOR: 'Inspector', REGULATOR: 'Regulator', ADMIN: 'Administrator' };
 
 /** A result line starting with OK, REFUSED, NO MATCH or ALERT. */
@@ -95,13 +136,13 @@ const home = () => `#/${PAGES[me().role][0][0]}`;
 function renderTop(page) {
   const u = me();
   const links = u ? [...PAGES[u.role], ['public', 'Public records']] : [['login', 'Log in'], ['register', 'Register'], ['public', 'Public records']];
-  $('nav').innerHTML = links.map(([p, label]) => `<a href="#/${p}" class="${p === page ? 'on' : ''}">${label}</a>`).join(' &nbsp; ');
+  $('nav').innerHTML = links.map(([p, label]) => `<a href="#/${p}" class="${p === page ? 'on' : ''}">${label}</a>`).join('');
   // Everyone logged in, plus the public's view, so the presenter can switch without logging anyone out
   const people = Object.entries(store.all);
-  $('user').innerHTML = people.length ? `<label for="switch" style="min-width:0">User</label><select id="switch">${people.map(([email, s]) =>
-    `<option value="${esc(email)}" ${email === store.current ? 'selected' : ''}>${esc(s.user.name)} (${ROLE[s.user.role]})</option>`).join('')}
+  $('user').innerHTML = people.length ? `<select id="switch" aria-label="Signed in as" title="Switch user">${people.map(([email, s]) =>
+    `<option value="${esc(email)}" ${email === store.current ? 'selected' : ''}>${esc(s.user.name)} · ${ROLE[s.user.role]}</option>`).join('')}
     <option value="" ${u ? '' : 'selected'}>Public (not logged in)</option></select>
-    <a href="#/login">+ Log in another</a>${u ? ' <a href="#/logout">Log out</a>' : ''}` : '';
+    <a href="#/login" title="Log in another person">+ Add</a>${u ? ' <a href="#/logout">Log out</a>' : ''}` : '';
   if ($('switch')) $('switch').onchange = (e) => { store.current = e.target.value || null; save(); location.hash = me() ? home() : '#/public'; };
 }
 
@@ -198,7 +239,7 @@ Signed receipt from ${esc(receipt.signer)}. <button id="vr">Check the receipt</b
     }
     app.innerHTML = `<h1>Tenders</h1>
       <table><tr><th>Reference</th><th>Title</th><th>Closes</th><th>Status</th><th>Block</th></tr>${list.slice(0, 10).map((t) =>
-        `<tr><td><code>${esc(t.reference)}</code></td><td>${esc(t.title)}</td><td>${when(t.closingTime)}</td><td>${new Date(t.closingTime) > new Date() ? 'Open' : 'Closed'}</td><td>${t.block}</td></tr>`).join('')}</table>
+        `<tr><td><code>${esc(t.reference)}</code></td><td>${esc(t.title)}</td><td>${when(t.closingTime)}</td><td>${tag(new Date(t.closingTime) > new Date() ? 'Open' : 'Closed')}</td><td>${t.block}</td></tr>`).join('')}</table>
       <h2>Publish a tender</h2>
       <form id="f"><p><label for="ref">Reference</label><input id="ref" name="reference" required size="26" value="ZPPA/MOH/2026/D${Date.now().toString(36).toUpperCase().slice(-4)}"></p>
       <p><label for="title">Title</label><input id="title" name="title" required size="40" value="Supply of 40 laptop computers"></p>
@@ -220,7 +261,7 @@ IPFS: <code>${esc(r.data.cid)}</code> · transaction <code>${short(r.data.txId)}
     const bids = (await api('/bids/mine')).data;
     app.innerHTML = `<h1>My bids</h1><p>${esc(me().companyName)} bids under the code <code>${esc(me().supplierRef)}</code>; the company name is never written to the ledger.</p>
       <table><tr><th>Bid</th><th>Tender</th><th>Submitted</th><th>Encrypted file hash</th><th>Status</th></tr>${bids.map((b) =>
-        `<tr><td><code>${esc(b.bidId)}</code></td><td>${esc(b.title)}<br><code>${esc(b.tenderRef)}</code></td><td>${when(b.submittedAt)}</td><td><code>${short(b.cipherHash)}</code></td><td>${esc(b.outcome)}</td></tr>`).join('') || '<tr><td colspan="5">No bids yet.</td></tr>'}</table>`;
+        `<tr><td><code>${esc(b.bidId)}</code></td><td>${esc(b.title)}<br><code>${esc(b.tenderRef)}</code></td><td>${when(b.submittedAt)}</td><td><code>${short(b.cipherHash)}</code></td><td>${tag(b.outcome)}</td></tr>`).join('') || '<tr><td colspan="5">No bids yet.</td></tr>'}</table>`;
   },
 
   // 3.5.5 Opening and evaluation
@@ -230,7 +271,7 @@ IPFS: <code>${esc(r.data.cid)}</code> · transaction <code>${short(r.data.txId)}
       const list = (await api('/evaluation/tenders')).data;
       app.innerHTML = `<h1>Evaluation</h1><table><tr><th>Tender</th><th>Title</th><th>Closes</th><th>Bids</th><th>Approvals</th><th>Stage</th></tr>${list.slice(0, 12).map((t) =>
         `<tr><td><a href="#/evaluation?ref=${encodeURIComponent(t.reference)}">${esc(t.reference)}</a></td><td>${esc(t.title)}</td><td>${when(t.closingTime)}</td><td>${t.bids}</td><td>${t.committee ? `${t.approvals} of ${t.committee}` : '–'}</td>
-        <td>${t.awarded ? 'Awarded' : t.recommended ? 'Recommended' : !t.closed ? 'Open for bids' : t.opened < t.bids ? 'Awaiting opening' : 'Scoring'}</td></tr>`).join('') || '<tr><td colspan="6">Nothing to evaluate.</td></tr>'}</table>`;
+        <td>${tag(t.awarded ? 'Awarded' : t.recommended ? 'Recommended' : !t.closed ? 'Open for bids' : t.opened < t.bids ? 'Awaiting opening' : 'Scoring')}</td></tr>`).join('') || '<tr><td colspan="6">Nothing to evaluate.</td></tr>'}</table>`;
       return;
     }
     const ev = (await api(`/evaluation?reference=${encodeURIComponent(ref)}`)).data;
@@ -245,7 +286,7 @@ IPFS: <code>${esc(r.data.cid)}</code> · transaction <code>${short(r.data.txId)}
       <p id="actions"></p><div id="out"></div>
       <h2>Bids</h2>
       <table><tr><th>Bid</th><th>Bidder code</th><th>Status</th><th>Price</th><th>Scores in</th>${scoring ? '<th>Your price and technical score</th>' : ''}</tr>${ev.bids.map((b) =>
-        `<tr><td><code>${esc(b.bidId)}</code></td><td><code>${esc(b.supplierRef)}</code></td><td>${b.integrity === 'MATCH' ? 'Opened: matches its ledger hash' : b.integrity === 'MISMATCH' ? 'FAILED integrity check' : 'Sealed'}</td>
+        `<tr><td><code>${esc(b.bidId)}</code></td><td><code>${esc(b.supplierRef)}</code></td><td>${b.integrity === 'MATCH' ? `${tag('Opened')} <span class="muted">matches its ledger hash</span>` : b.integrity === 'MISMATCH' ? `<span class="tag red">Failed integrity check</span>` : tag('Sealed')}</td>
         <td>${b.priceNgwee ? kwacha(b.priceNgwee) : '–'}</td><td>${b.integrity === 'MATCH' ? `${b.scoresIn} of ${ev.committee.length}` : '–'}</td>
         ${scoring ? `<td>${b.integrity === 'MATCH' ? `<form data-bid="${esc(b.bidId)}">K <input name="price" type="number" style="width:90px" required value="${b.priceNgwee ? b.priceNgwee / 100 : ''}" aria-label="Price"> score <input name="score" type="number" min="0" max="100" style="width:55px" required value="${b.myScore?.technicalScore ?? ''}" aria-label="Technical score"> <button>Save</button></form>` : ''}</td>` : ''}</tr>`).join('') || '<tr><td colspan="6">No bids.</td></tr>'}</table>
       ${ev.ranking.rows.length ? `<h2>Ranking (70% technical, 30% price)</h2><table><tr><th>Bid</th><th>Technical</th><th>Price score</th><th>Combined</th></tr>${ev.ranking.rows.map((r) =>
@@ -290,7 +331,7 @@ IPFS: <code>${esc(r.data.cid)}</code> · transaction <code>${short(r.data.txId)}
       app.innerHTML = `<h1>Contracts</h1>${role === 'OFFICER' ? `<h2>Ready to award</h2><table><tr><th>Tender</th><th>Title</th><th>Recommended bid</th><th></th></tr>${ready.data.map((t) =>
         `<tr><td><code>${esc(t.reference)}</code></td><td>${esc(t.title)}</td><td><code>${esc(t.bidId)}</code></td><td><button data-award="${esc(t.reference)}">Award</button></td></tr>`).join('') || '<tr><td colspan="4">Nothing to award.</td></tr>'}</table><div id="out"></div>` : ''}
         <h2>${role === 'OFFICER' ? 'All contracts' : 'My contracts'}</h2><table><tr><th>Contract</th><th>Tender</th><th>Value</th><th>Milestones paid</th><th>Status</th></tr>${list.data.slice(0, 12).map((c) =>
-        `<tr><td><a href="#/contracts?id=${encodeURIComponent(c.awardId)}">${esc(c.awardId)}</a></td><td>${esc(c.title)}</td><td>${kwacha(c.amountNgwee)}</td><td>${c.milestones.filter((m) => m.paymentStatus === 'PAID').length} of ${c.milestones.length}</td><td>${esc(c.status)}</td></tr>`).join('') || '<tr><td colspan="5">None yet.</td></tr>'}</table>`;
+        `<tr><td><a href="#/contracts?id=${encodeURIComponent(c.awardId)}">${esc(c.awardId)}</a></td><td>${esc(c.title)}</td><td>${kwacha(c.amountNgwee)}</td><td>${c.milestones.filter((m) => m.paymentStatus === 'PAID').length} of ${c.milestones.length}</td><td>${tag(c.status)}</td></tr>`).join('') || '<tr><td colspan="5">None yet.</td></tr>'}</table>`;
       app.querySelectorAll('[data-award]').forEach((b) => { b.onclick = async () => {
         const r = await api('/contracts/award', { body: { reference: b.dataset.award } });
         if (!r.ok) { note('out', 'refused', refused(r)); return; }
@@ -301,13 +342,13 @@ IPFS: <code>${esc(r.data.cid)}</code> · transaction <code>${short(r.data.txId)}
     const c = (await api(`/contracts/detail?awardId=${encodeURIComponent(id)}`)).data;
     const held = c.alerts.filter((a) => a.score >= 70 && ['OPEN', 'REFERRED'].includes(a.status));
     app.innerHTML = `<p><a href="#/contracts">← All contracts</a></p><h1>${esc(c.title)}</h1>
-      <p>Contract <code>${esc(c.awardId)}</code> · ${kwacha(c.amountNgwee)} to bidder <code>${esc(c.supplierRef)}</code> · ${esc(c.status)} · paid so far ${kwacha(c.ledger.paidTotal)}</p>
+      <p>Contract <code>${esc(c.awardId)}</code> · ${kwacha(c.amountNgwee)} to bidder <code>${esc(c.supplierRef)}</code> · ${tag(c.status)} · paid so far ${kwacha(c.ledger.paidTotal)}</p>
       <div id="out"></div>
       ${held.length ? `<div class="msg warn"><b>ALERT</b>Payments are held: ${held.map((a) => `${esc(a.id)} (AI risk score ${a.score})`).join(', ')}. A regulator must review the alert.</div>` : ''}
       <div id="sign"></div>
       ${c.milestones.length ? `<h2>Milestones</h2><table><tr><th>Milestone</th><th>Amount</th><th>Due</th><th>Certificate</th><th>Payment</th><th></th></tr>${c.milestones.map((m) =>
         `<tr><td>${esc(m.milestoneId)}: ${esc(m.description)}</td><td>${kwacha(m.amountNgwee)}</td><td>${day(m.dueDate)}</td><td>${m.certificateHash ? `<code>${short(m.certificateHash, 12)}</code>` : '–'}</td>
-        <td>${m.paymentStatus === 'PAID' ? `Paid · ${esc(m.ifmisRef)}` : m.paymentStatus === 'HELD' ? `HELD: ${esc(m.paymentNote)}` : m.certifyTxId ? 'Certified' : 'Not certified'}</td>
+        <td>${m.paymentStatus === 'PAID' ? `${tag('Paid')} <code>${esc(m.ifmisRef)}</code>` : m.paymentStatus === 'HELD' ? `${tag('Held')} <span class="muted">${esc(m.paymentNote)}</span>` : m.certifyTxId ? tag('Certified') : tag('Not certified')}</td>
         <td>${role === 'INSPECTOR' && !m.certifyTxId ? `<form data-ms="${esc(m.milestoneId)}"><input type="file" name="certificate" required aria-label="Completion certificate for ${esc(m.milestoneId)}"> <button>Certify</button></form>` : ''}${role === 'OFFICER' && m.paymentStatus === 'HELD' ? `<button data-pay="${esc(m.milestoneId)}">Retry payment</button>` : ''}</td></tr>`).join('')}</table>` : ''}
       <p class="muted">On the ledger: award <code>${short(c.awardTxId, 12)}</code> · evaluation report hash <code>${short(c.evalHash, 12)}</code>${c.contractHash ? ` · contract hash <code>${short(c.contractHash, 12)}</code>` : ''}</p>`;
     const q = params();
@@ -356,7 +397,7 @@ IPFS: <code>${esc(r.data.cid)}</code> · transaction <code>${short(r.data.txId)}
     const NEXT = { OPEN: ['MONITOR', 'CLEARED', 'REFERRED'], MONITOR: ['CLEARED', 'REFERRED'], REFERRED: ['CLEARED'] };
     app.innerHTML = `<h1>Risk alerts</h1><p>Raised by the AI. An alert with a score of 70 or more holds payment until a regulator decides.</p>
       <table><tr><th>Alert</th><th>On</th><th>Score</th><th>Status</th><th>Main reason</th></tr>${list.slice(0, 10).map((x) =>
-        `<tr><td><a href="#/alerts?id=${encodeURIComponent(x.id)}">${esc(x.id)}</a></td><td>${esc(x.subjectType)} <code>${esc(x.subjectId)}</code></td><td><b>${x.score}</b></td><td>${esc(x.status)}</td><td>${esc(x.explanation?.reasons?.[0]?.text ?? '')}</td></tr>`).join('')}</table>
+        `<tr><td><a href="#/alerts?id=${encodeURIComponent(x.id)}">${esc(x.id)}</a></td><td>${esc(x.subjectType)} <code>${esc(x.subjectId)}</code></td><td><b>${x.score}</b></td><td>${tag(x.status)}</td><td>${esc(x.explanation?.reasons?.[0]?.text ?? '')}</td></tr>`).join('')}</table>
       ${a ? `<h2>${esc(a.id)} · score ${a.score} · ${esc(a.status)}</h2><p>Why the AI flagged it:</p><ul>${(a.explanation?.reasons ?? []).map((r) => `<li>${esc(r.text)}</li>`).join('')}</ul>
         <p class="muted">${a.explanation?.matchesLedger ? 'This explanation matches the hash recorded on the ledger.' : ''}</p>
         ${a.decisions.map((d) => `<p>Decision <b>${esc(d.decision)}</b> by ${esc(d.by)}, ${when(d.at)}: ${esc(d.reason)}</p>`).join('')}
@@ -402,14 +443,14 @@ IPFS: <code>${esc(r.data.cid)}</code> · transaction <code>${short(r.data.txId)}
   async users() {
     const list = (await api('/admin/users')).data;
     app.innerHTML = `<h1>Users</h1><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr>${list.map((u) =>
-      `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${ROLE[u.role]}</td><td>${esc(u.status)}</td><td>${u.id === me().id ? '' : `<button data-u="${esc(u.id)}" data-s="${u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}">${u.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}</button>`}</td></tr>`).join('')}</table>`;
+      `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${ROLE[u.role]}</td><td>${tag(u.status)}</td><td>${u.id === me().id ? '' : `<button data-u="${esc(u.id)}" data-s="${u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}">${u.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}</button>`}</td></tr>`).join('')}</table>`;
     app.querySelectorAll('[data-u]').forEach((b) => { b.onclick = async () => { await api(`/admin/users/${b.dataset.u}`, { method: 'PATCH', body: { status: b.dataset.s } }); route(); }; });
   },
   async bidders() {
     const list = (await api('/admin/suppliers')).data;
     app.innerHTML = `<h1>Registered bidders</h1><p>Checked with PACRA and ZRA at registration and on request.</p><div id="out"></div>
       <table><tr><th>Company</th><th>PACRA</th><th>TPIN</th><th>Ledger code</th><th>Tax clearance</th><th>Status</th><th></th></tr>${list.map((s) =>
-      `<tr><td>${esc(s.companyName)}</td><td>${esc(s.pacraNumber)}</td><td>${esc(s.tpin)}</td><td><code>${esc(s.supplierRef)}</code></td><td>until ${day(s.taxClearanceExpiry)}</td><td>${esc(s.status)}</td><td><button data-p="${esc(s.pacraNumber)}">Check again</button></td></tr>`).join('')}</table>`;
+      `<tr><td>${esc(s.companyName)}</td><td>${esc(s.pacraNumber)}</td><td>${esc(s.tpin)}</td><td><code>${esc(s.supplierRef)}</code></td><td>until ${day(s.taxClearanceExpiry)}</td><td>${tag(s.status)}</td><td><button data-p="${esc(s.pacraNumber)}">Check again</button></td></tr>`).join('')}</table>`;
     app.querySelectorAll('[data-p]').forEach((b) => { b.onclick = async () => {
       const r = await api(`/admin/suppliers/${b.dataset.p}/reverify`, { method: 'POST' });
       if (r.ok && r.data.status === 'VERIFIED') note('out', 'ok', `${esc(r.data.companyName)} is verified with PACRA and ZRA.`);
