@@ -15,8 +15,8 @@ export async function resetDb() {
   await db.$executeRawUnsafe('TRUNCATE "RiskAlert", "Notification", "AlertDecision", "Milestone", "Contract", "Recommendation", "Score", "CommitteeMember", "Bid", "Tender", "AuditLog", "User", "Supplier", "ProcuringEntity" CASCADE');
 }
 
-export function makeAuth(now) {
-  return createAuth({ db, jwtSecret: JWT_SECRET, appKey: APP_KEY, ...(now ? { now } : {}) });
+export function makeAuth(now, options = {}) {
+  return createAuth({ db, jwtSecret: JWT_SECRET, appKey: APP_KEY, ...(now ? { now } : {}), ...options });
 }
 
 let n = 0;

@@ -55,6 +55,7 @@ async function code(email) {
 async function signIn(email) {
   const l = await post('/api/auth/login', null, { email, password: accounts[email] });
   if (l.status !== 200) throw new Error(`${email}: ${JSON.stringify(l.data)}`);
+  if (l.data.token) return l.data; // the second step is switched off (TWO_FACTOR=off)
   if (l.data.next === 'setup') {
     secrets[email] = l.data.secret;
     fs.writeFileSync(secretsFile, JSON.stringify(secrets, null, 2), { mode: 0o600 });
@@ -90,13 +91,14 @@ for (const [k, email] of Object.entries({ officer: 'officer@moh.test', m1: 'memb
   alpha: 'grace@alpha.test', bravo: 'peter@bravo.test', charlie: 'chanda@charlie.test' })) {
   users[k] = await signIn(email);
 }
-check(section, 'Every role signs in with password and one-time code', Object.values(users).every((u) => u?.token), `${Object.keys(users).length} users`);
+check(section, 'Every role signs in', Object.values(users).every((u) => u?.token), `${Object.keys(users).length} users`);
 const tok = Object.fromEntries(Object.entries(users).map(([k, u]) => [k, u.token]));
 
 expect(section, 'Wrong password is refused', await post('/api/auth/login', null, { email: 'officer@moh.test', password: 'not-the-password' }), 401);
 {
   const l = await post('/api/auth/login', null, { email: 'inspector@moh.test', password: accounts['inspector@moh.test'] });
-  expect(section, 'Correct password but wrong one-time code is refused', await post('/api/auth/code', null, { stepToken: l.data.stepToken, code: '000000' }), 401);
+  if (l.data.stepToken) expect(section, 'Correct password but wrong one-time code is refused', await post('/api/auth/code', null, { stepToken: l.data.stepToken, code: '000000' }), 401);
+  else console.log('(second step switched off: the one-time code check is skipped)');
 }
 expect(section, 'No session: dashboard refused', await get('/api/dashboard'), 401);
 const matrix = [

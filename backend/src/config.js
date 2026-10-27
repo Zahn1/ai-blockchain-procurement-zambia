@@ -43,6 +43,8 @@ export const config = {
   shamirOpening: process.env.SHAMIR_OPENING === 'on',
   // Presentation mode (demo-routes.js): an administrator can log in the demo accounts in one step. Off by default.
   demoMode: process.env.DEMO_MODE === 'on',
+  // Second sign-in step (3.5.1): the authenticator code. On unless TWO_FACTOR=off.
+  twoFactor: process.env.TWO_FACTOR !== 'off',
 };
 
 // Which enrolled user the back end acts as for each action. Each certificate carries its role (see registerEnroll.sh).

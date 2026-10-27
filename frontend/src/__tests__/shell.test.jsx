@@ -1,11 +1,12 @@
 // Front end, step 1: each role sees only its own sections (3.5.1) and sign-in starts with the password.
 import { describe, expect, test } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { navFor } from '../nav.js';
 import { kwacha, kwachaShort } from '../lib/format.js';
 import { AuthProvider } from '../lib/auth.jsx';
 import SignIn from '../pages/SignIn.jsx';
+import { at, serve } from './helpers.jsx';
 
 describe('navigation by role', () => {
   const labels = (role) => navFor(role).map((n) => n.label);
@@ -50,4 +51,17 @@ test('on a phone, table rows become cards so no column is cut off', async () => 
   } finally {
     window.matchMedia = original;
   }
+});
+
+test('while the second step is switched off, the password alone signs in', async () => {
+  cleanup();
+  sessionStorage.clear();
+  serve(null, { 'POST /auth/login': [200, { next: 'done', token: 't', user: { id: 'o1', name: 'Mwila Banda', role: 'OFFICER' } }],
+    'GET /dashboard': [200, { figures: {} }], 'GET /tenders': [200, []] });
+  at('/');
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'officer@moh.test' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-password' } });
+  fireEvent.submit(screen.getByRole('button', { name: 'Continue' }).closest('form'));
+  expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+  expect(screen.queryByLabelText('6-digit code')).not.toBeInTheDocument();
 });

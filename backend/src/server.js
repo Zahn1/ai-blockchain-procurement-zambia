@@ -21,7 +21,7 @@ const receiptSigner = async () => {
 };
 
 const db = new PrismaClient();
-const auth = createAuth({ db, jwtSecret: process.env.JWT_SECRET, appKey: process.env.APP_KEY });
+const auth = createAuth({ db, jwtSecret: process.env.JWT_SECRET, appKey: process.env.APP_KEY, twoFactor: config.twoFactor });
 
 const registries = registryClients({ pacraUrl: config.pacraUrl, zraUrl: config.zraUrl });
 

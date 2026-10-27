@@ -27,7 +27,9 @@ export class AuthError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent Procurement', now = () => new Date() }) {
+// twoFactor: the one-time code from an authenticator app after the password (3.5.1). It can be switched off for now
+// (TWO_FACTOR=off), in which case the password alone signs in.
+export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent Procurement', now = () => new Date(), twoFactor = true }) {
   const key = Buffer.from(appKey, 'hex');
   if (key.length !== 32) throw new Error('APP_KEY must be 32 bytes as hex (openssl rand -hex 32)');
   if (!jwtSecret || jwtSecret.length < 32) throw new Error('JWT_SECRET must be at least 32 characters');
@@ -97,6 +99,7 @@ export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent P
       }
       await db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
 
+      if (!twoFactor) return { next: 'done', ...(await session(user, ip)) };
       if (user.totpEnabled) {
         return { next: 'code', stepToken: token(user.id, 'code', `${STEP_MINUTES}m`) };
       }
@@ -143,7 +146,7 @@ export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent P
         const raw = (req.headers.authorization ?? '').replace(/^Bearer /, '');
         const { sub } = readToken(raw, 'session');
         const user = await db.user.findUnique({ where: { id: sub }, include: { supplier: true } });
-        if (!user || user.status !== 'ACTIVE' || !user.totpEnabled) throw new AuthError(401, 'Please sign in.');
+        if (!user || user.status !== 'ACTIVE' || (twoFactor && !user.totpEnabled)) throw new AuthError(401, 'Please sign in.');
         req.user = user;
         next();
       } catch (err) {

@@ -161,15 +161,15 @@ window.addEventListener('hashchange', route);
 const VIEWS = {
   // 3.5.1 Log in with a password, then the one-time code
   async login() {
-    app.innerHTML = `<h1>Log in</h1><p>With your email and password, then the 6-digit code from your authenticator app.</p>
+    app.innerHTML = `<h1>Log in</h1><p>With your email and password.</p>
       <form id="f"><p><label for="email">Email</label><input id="email" type="email" autocomplete="username" required size="30"></p>
       <p><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required size="30"></p>
       <p id="codeRow" hidden><label for="code">Code</label><input id="code" inputmode="numeric" maxlength="6" size="8" autocomplete="one-time-code"></p>
       <p id="qrRow" hidden>First log-in: scan this with your authenticator app, then enter its code.<br><img id="qr" alt="QR code for the authenticator app" width="160"></p>
-      <p><button id="go">Next</button></p></form><div id="out"></div>
+      <p><button id="go">Log in</button></p></form><div id="out"></div>
       <p class="muted">No account? Suppliers can <a href="#/register">register</a>. Anyone can see the <a href="#/public">public records</a>.</p>`;
     const demo = (await api('/demo', { auth: false })).data?.demoMode;
-    if (demo) note('out', 'info', `Presentation mode: log in once as the administrator (<code>admin@zppa.test</code>, password and code), and the presentation team is logged in for you.`);
+    if (demo) note('out', 'info', `Presentation mode: log in once as the administrator (<code>admin@zppa.test</code>) and the presentation team is logged in for you.`);
     let step = null;
     $('email').focus();
     $('f').onsubmit = async (e) => {
@@ -177,6 +177,7 @@ const VIEWS = {
       if (!step) {
         const r = await api('/auth/login', { body: { email: $('email').value.trim(), password: $('password').value }, auth: false });
         if (!r.ok) { note('out', 'refused', esc(r.error)); return; }
+        if (r.data.token) { await finish(r.data); return; } // the second step is switched off for now
         step = r.data;
         $('email').disabled = true; $('password').disabled = true; $('codeRow').hidden = false; $('go').textContent = 'Log in';
         if (r.data.next === 'setup') { $('qrRow').hidden = false; $('qr').src = r.data.qr; }
@@ -185,11 +186,14 @@ const VIEWS = {
       }
       const r = await api(step.next === 'setup' ? '/auth/setup' : '/auth/code', { body: { stepToken: step.stepToken, code: $('code').value.trim() }, auth: false });
       if (!r.ok) { note('out', 'refused', esc(r.error)); $('code').value = ''; return; }
-      store.all[r.data.user.email] = { token: r.data.token, user: r.data.user };
-      store.current = r.data.user.email;
+      await finish(r.data);
+    };
+    async function finish(data) {
+      store.all[data.user.email] = { token: data.token, user: data.user };
+      store.current = data.user.email;
       save();
       // Presentation mode: the administrator's log-in brings in the whole presentation team
-      if (demo && r.data.user.role === 'ADMIN') {
+      if (demo && data.user.role === 'ADMIN') {
         const team = await api('/demo/sessions', { method: 'POST' });
         if (team.ok) {
           for (const t of team.data.sessions) store.all[t.user.email] = t;
@@ -198,7 +202,7 @@ const VIEWS = {
         }
       }
       location.hash = home();
-    };
+    }
   },
   async logout() {
     delete store.all[store.current];

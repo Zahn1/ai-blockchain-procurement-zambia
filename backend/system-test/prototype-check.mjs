@@ -70,19 +70,22 @@ record('3.5.1', 'Wrong password is refused', /REFUSED/.test(wrong), wrong);
 await page.$eval('#password', (i) => { i.value = ''; });
 await page.type('#password', accounts[EMAIL.officer]);
 await page.$eval('#f', (f) => f.requestSubmit());
-await page.waitForSelector('#code', { visible: true });
-await page.type('#code', await generate({ secret: secrets[EMAIL.officer] }));
-await page.$eval('#f', (f) => f.requestSubmit());
+// With the second step on, a Code box appears; with TWO_FACTOR=off the password alone signs in
+await page.waitForFunction(() => location.hash.startsWith('#/tenders') || !document.getElementById('codeRow')?.hidden, { timeout: 20000 });
+if (!(await page.evaluate(() => location.hash.startsWith('#/tenders')))) {
+  await page.type('#code', await generate({ secret: secrets[EMAIL.officer] }));
+  await page.$eval('#f', (f) => f.requestSubmit());
+}
 await page.waitForFunction(() => location.hash.startsWith('#/tenders'));
 await settle();
 const nav = await page.$$eval('#nav a', (a) => a.map((x) => x.textContent));
-record('3.5.1', 'Officer logs in with password and code, and sees only the officer\'s pages', nav.join(',') === 'Tenders,Evaluation,Contracts,Reports,Public records', nav.join(', '));
+record('3.5.1', 'Officer logs in, and sees only the officer\'s pages', nav.join(',') === 'Tenders,Evaluation,Contracts,Reports,Public records', nav.join(', '));
 
 const post = async (p, b) => (await fetch(BASE + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json();
 const others = {};
 for (const who of ['alpha', 'bravo', 'm1', 'm2', 'inspector', 'regulator']) {
   const l = await post('/api/auth/login', { email: EMAIL[who], password: accounts[EMAIL[who]] });
-  const s = await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[EMAIL[who]] }) });
+  const s = l.token ? l : await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[EMAIL[who]] }) });
   if (!s.token) throw new Error(`${who}: ${JSON.stringify(s)}`);
   others[EMAIL[who]] = { token: s.token, user: s.user };
 }

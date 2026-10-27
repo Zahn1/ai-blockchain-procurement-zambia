@@ -24,7 +24,7 @@ async function signIn(email) {
   if (lastStep[email] === step) await sleep((step + 1) * 30000 - Date.now() + 250); // a code works once per 30 s
   lastStep[email] = Math.floor(Date.now() / 30000);
   const l = await post('/api/auth/login', { email, password: accounts[email] });
-  const s = await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[email] }) });
+  const s = l.token ? l : await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[email] }) });
   if (!s.token) throw new Error(`${email}: ${JSON.stringify(s)}`);
   return s.token;
 }

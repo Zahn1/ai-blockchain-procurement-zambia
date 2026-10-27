@@ -11,8 +11,8 @@ let clock;
 const advance = (seconds) => { clock = new Date(clock.getTime() + seconds * 1000); };
 const codeFor = (secret) => generate({ secret, epoch: Math.floor(clock.getTime() / 1000) });
 
-function makeApp() {
-  const auth = makeAuth(() => clock);
+function makeApp(options = {}) {
+  const auth = makeAuth(() => clock, options);
   const app = express();
   app.use(express.json());
   app.use('/api', authRoutes({ db, auth, committeeIdentities: ['committee1'], inspectorIdentities: ['inspector1'], regulatorIdentities: ['regulator1'] }));
@@ -124,6 +124,32 @@ describe('Password and one-time code', () => {
     const res = await request(app).post('/api/auth/code').send({ stepToken: expired, code: await codeFor(secret) });
     expect(res.status).toBe(401);
     expect(step1.body.stepToken).toBeDefined();
+  });
+});
+
+describe('Password only, while the second step is switched off (TWO_FACTOR=off)', () => {
+  test('the password alone gives a session', async () => {
+    const app = makeApp({ twoFactor: false });
+    await makeUser();
+    const res = await login(app);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ next: 'done', user: { email: 'person@test.zm' } });
+    expect((await request(app).get('/api/protected').set('authorization', `Bearer ${res.body.token}`)).status).toBe(200);
+  });
+
+  test('a wrong password is still refused and counts towards the lockout', async () => {
+    const app = makeApp({ twoFactor: false });
+    const user = await makeUser();
+    expect((await login(app, 'wrong-password')).status).toBe(401);
+    expect((await db.user.findUnique({ where: { id: user.id } })).failedLogins).toBe(1);
+  });
+
+  test('with the second step on, a password alone still gives no session', async () => {
+    const app = makeApp();
+    await makeUser('OFFICER', { totpEnabled: true, totpSecret: 'x' });
+    const res = await login(app);
+    expect(res.body.next).toBe('code');
+    expect(res.body).not.toHaveProperty('token');
   });
 });
 

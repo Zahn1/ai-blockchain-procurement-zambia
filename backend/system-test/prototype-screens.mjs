@@ -14,7 +14,7 @@ const post = async (p, b) => (await fetch(BASE + p, { method: 'POST', headers: {
 const all = {};
 for (const email of ['officer@moh.test', 'member1@moh.test', 'regulator@zppa.test']) {
   const l = await post('/api/auth/login', { email, password: accounts[email] });
-  const s = await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[email] }) });
+  const s = l.token ? l : await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[email] }) });
   all[email] = { token: s.token, user: s.user };
 }
 const contracts = await (await fetch(`${BASE}/api/contracts`, { headers: { authorization: `Bearer ${all['officer@moh.test'].token}` } })).json();

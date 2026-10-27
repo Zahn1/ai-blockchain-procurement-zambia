@@ -25,6 +25,7 @@ export default function SignIn() {
       if (step === 'password') {
         const r = await api('/auth/login', { body: { email, password } });
         setPassword('');
+        if (r.token) { complete(r); return; } // the second step is switched off for now
         setStepToken(r.stepToken);
         if (r.next === 'setup') { setSetup(r); setStep('setup'); } else setStep('code');
       } else {
@@ -49,7 +50,7 @@ export default function SignIn() {
                 <>
                   <div>
                     <h2 className="text-xl font-semibold">Sign in</h2>
-                    <p className="mt-1 text-sm text-slate-600">With your email and password, then the code from your authenticator app.</p>
+                    <p className="mt-1 text-sm text-slate-600">With your email and password.</p>
                   </div>
                   {notice && <Message tone="info">{notice}</Message>}
                   <Field label="Email" id="email"><Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
