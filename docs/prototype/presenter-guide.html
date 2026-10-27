@@ -5,162 +5,275 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Presenter Guide</title>
 <style>
-  :root { color-scheme: light; }
-  body { margin: 0; background: #e5e7eb; color: #000; font: 11pt/1.45 Arial, sans-serif; }
+  :root { color-scheme: light; --navy: #1e3a8a; --line: #cbd5e1; --muted: #475569; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e5e7eb; color: #0f172a; font: 11pt/1.5 Arial, Helvetica, sans-serif; }
   .sheet { max-width: 210mm; margin: 10mm auto; padding: 14mm 16mm; background: #fff; }
-  h1 { font-size: 18pt; margin: 0 0 1mm; }
-  h2 { font-size: 13pt; color: #1e3a8a; margin: 7mm 0 2mm; border-bottom: 1px solid #ccc; padding-bottom: 1mm; }
+  h1 { font-size: 19pt; margin: 0 0 1mm; }
+  .sub { color: var(--muted); margin: 0 0 5mm; }
+  h2 { font-size: 13.5pt; color: var(--navy); margin: 8mm 0 3mm; padding-bottom: 1mm; border-bottom: 2px solid var(--navy); }
+  h3 { font-size: 11.5pt; margin: 5mm 0 2mm; }
   p { margin: 0 0 2.5mm; }
   ol, ul { padding-left: 6mm; margin: 0 0 3mm; }
   li { margin-bottom: 1.5mm; }
-  code { font-family: Menlo, monospace; font-size: 9.5pt; background: #f1f1f1; padding: 0 3px; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 9.5pt; background: #f1f5f9; padding: 0 3px; border-radius: 2px; }
+  .k { display: inline-block; border: 1px solid var(--navy); color: var(--navy); border-radius: 3px; padding: 0 5px; font-size: 9.5pt; font-weight: bold; white-space: nowrap; }
+  .menu { display: inline-block; background: var(--navy); color: #fff; border-radius: 3px; padding: 0 6px; font-size: 9.5pt; font-weight: bold; white-space: nowrap; }
   table { width: 100%; border-collapse: collapse; font-size: 10pt; margin: 2mm 0 4mm; }
-  td, th { border: 1px solid #bbb; padding: 1.5mm 2.5mm; text-align: left; vertical-align: top; }
-  th { background: #f1f1f1; }
-  .who { white-space: nowrap; font-weight: bold; }
-  .say { font-style: italic; color: #333; }
-  .wait { border: 1px solid #b45309; background: #fffbeb; padding: 2.5mm 3.5mm; margin: 3mm 0; }
-  .step td:first-child { width: 9mm; text-align: center; font-weight: bold; }
+  td, th { border: 1px solid var(--line); padding: 1.8mm 2.5mm; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; }
+  .say { font-style: italic; color: #334155; }
+  .box { border: 1px solid var(--line); border-left: 4px solid var(--navy); background: #f8fafc; padding: 3mm 4mm; margin: 3mm 0; }
+  .wait { border-left-color: #b45309; background: #fffbeb; }
+  .step { border: 1px solid var(--line); border-radius: 2mm; margin: 0 0 4mm; break-inside: avoid; }
+  .step .hd { display: flex; gap: 3mm; align-items: baseline; background: #f1f5f9; padding: 2mm 3.5mm; border-bottom: 1px solid var(--line); font-weight: bold; }
+  .step .n { background: var(--navy); color: #fff; border-radius: 1mm; padding: 0 2mm; }
+  .step .req { margin-left: auto; color: var(--muted); font-weight: normal; font-size: 9.5pt; }
+  .step .bd { padding: 2.5mm 3.5mm; }
+  .step .bd p { margin-bottom: 1.5mm; }
+  .lbl { font-weight: bold; color: var(--muted); font-size: 9pt; text-transform: uppercase; letter-spacing: .03em; }
+  .check { width: 7mm; }
   @media (max-width: 230mm) { .sheet { margin: 0; padding: 16px; } }
-  @media print { body { background: #fff; } .sheet { margin: 0; padding: 0; max-width: none; } @page { size: A4; margin: 13mm 14mm; } .break { break-before: page; } tr { break-inside: avoid; } }
+  @media print { body { background: #fff; } .sheet { margin: 0; padding: 0; max-width: none; } @page { size: A4; margin: 13mm 14mm; }
+    .break { break-before: page; } tr { break-inside: avoid; } }
 </style>
 </head>
 <body>
 <div class="sheet">
-  <h1>Presenting the prototype</h1>
-  <p>About 15 minutes. One tender goes from publication to payment on the live blockchain network, covering all ten
-    functional requirements. The system is at <b>http://localhost:3000</b>. Sample files are in <code>docs/demo/</code>.</p>
 
-  <h2>How the prototype works</h2>
+<h1>Presenting the prototype: start to finish</h1>
+<p class="sub">Transparent Procurement for Zambia · Zhaninge Chipeta (202204924), ZCAS University.
+  About 20 minutes. One tender goes from publication to payment on the live blockchain network and shows all ten functional requirements.</p>
+
+<div class="box"><b>In one sentence:</b> start the system, open <b>http://localhost:3000</b>, log in once as the administrator,
+  then follow steps 1 to 17, switching person with the menu at the top right.</div>
+
+<!-- ============================================================ -->
+<h2>Part 1 · What you will use</h2>
+<table>
+  <tr><th>Thing</th><th>Where</th><th>What it is for</th></tr>
+  <tr><td>The prototype</td><td><b>http://localhost:3000</b></td><td>What you present: one simple page per role</td></tr>
+  <tr><td>Passwords</td><td><code>backend/data/live/demo-accounts.html</code> (open it in Chrome)</td><td>Private page with each demo account's password. Do not show or print it</td></tr>
+  <tr><td>Sample files</td><td><code>docs/demo/</code> (open it in Finder)</td><td>The tender, bids, contract and certificate you upload</td></tr>
+  <tr><td>E-mail inbox</td><td><b>http://127.0.0.1:8025</b></td><td>Shows the notification e-mails (step 17)</td></tr>
+  <tr><td>Full system (optional)</td><td><b>http://localhost:5173</b></td><td>The complete interface, if your lecturer wants to see it</td></tr>
+</table>
+
+<h3>The sample files in <code>docs/demo/</code></h3>
+<table>
+  <tr><th>File</th><th>Used in step</th></tr>
+  <tr><td><code>tender-document.txt</code></td><td>3 (publish) and 4 (genuine copy)</td></tr>
+  <tr><td><code>tender-document-altered.txt</code></td><td>4 (delivery changed from 30 to 60 days)</td></tr>
+  <tr><td><code>bid-alpha.txt</code> (K138,500) and <code>bid-bravo.txt</code> (K142,000)</td><td>5 and 6</td></tr>
+  <tr><td><code>contract-signed.txt</code></td><td>11</td></tr>
+  <tr><td><code>certificate-milestone-1.txt</code></td><td>12 and 16 (genuine copy)</td></tr>
+  <tr><td><code>certificate-milestone-1-altered.txt</code></td><td>16 (40 laptops changed to 38)</td></tr>
+</table>
+
+<h3>The people (all logged in for you in Part 2)</h3>
+<table>
+  <tr><th>In the menu</th><th>Role</th><th>Pages they see</th></tr>
+  <tr><td>Mwila Banda</td><td>Procurement officer, Ministry of Health</td><td>Tenders, Evaluation, Contracts, Reports</td></tr>
+  <tr><td>Grace Mulenga</td><td>Bidder: Alpha Computers</td><td>Tenders, My bids</td></tr>
+  <tr><td>Peter Zulu</td><td>Bidder: Bravo Tech</td><td>Tenders, My bids</td></tr>
+  <tr><td>Chanda Mwape</td><td>Evaluation committee member 1</td><td>Evaluation</td></tr>
+  <tr><td>Joseph Tembo</td><td>Evaluation committee member 2</td><td>Evaluation</td></tr>
+  <tr><td>Bwalya Kunda</td><td>Inspector</td><td>Contracts</td></tr>
+  <tr><td>Natasha Mumba</td><td>Regulator (ZPPA)</td><td>Risk alerts, History, Reports</td></tr>
+  <tr><td>System Administrator</td><td>Administrator</td><td>Users, Bidders, Audit log</td></tr>
+  <tr><td>Public (not logged in)</td><td>Anyone</td><td>Log in, Register, Public records</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2>Part 2 · Before your lecturer arrives (10 minutes)</h2>
+<table>
+  <tr><th class="check">✓</th><th>Do this</th><th>You should see</th></tr>
+  <tr><td></td><td>1. Open <b>Terminal</b> and run:<br><code>~/procurement/scripts/start-demo.sh</code></td>
+    <td>It starts Docker, the blockchain, the databases, the AI service and the web servers, then prints <b>Ready.</b> (1 to 3 minutes; longer after a restart)</td></tr>
+  <tr><td></td><td>2. In Chrome, open <code>demo-accounts.html</code> (from <code>backend/data/live/</code>) in one tab, and <b>http://localhost:3000</b> in another.</td>
+    <td>The prototype's <b>Log in</b> page, with a note: "Presentation mode: log in once as the administrator…"</td></tr>
+  <tr><td></td><td>3. Log in once: Email <code>admin@zppa.test</code>, Password from the accounts page, then <span class="k">Log in</span>.</td>
+    <td>You land on the officer's <b>Tenders</b> page. The menu at the top right now lists all eight people and <b>Public (not logged in)</b></td></tr>
+  <tr><td></td><td>4. Close the accounts tab. Zoom the prototype to 110–125% (<code>⌘ +</code>) so it reads on a projector.</td><td>Keep the prototype tab open: logins last 8 hours in that tab</td></tr>
+  <tr><td></td><td>5. Open Finder on <code>docs/demo/</code> and put it beside Chrome.</td><td>The sample files, ready to choose</td></tr>
+</table>
+
+<div class="box"><b>How to read the screen.</b> The blue bar shows the current person's pages. The menu at the top right switches person
+  (nobody is logged out). After an action, a box appears with a label: <b>OK</b> (it worked), <b>REFUSED</b> (the system correctly
+  said no, which is the point of those steps), <b>NO MATCH</b> (an altered document was caught) or <b>ALERT</b> (the AI raised a risk).
+  Statuses show as coloured tags: Open, Sealed, Opened, Signed, Paid, Held, Monitor.</div>
+
+<!-- ============================================================ -->
+<h2 class="break">Part 3 · The presentation</h2>
+
+<p><b>Opening line.</b> <span class="say">"This is my working prototype. It runs on a real Hyperledger Fabric blockchain shared by two
+  organisations, ZPPA and the Office of the Auditor General, with documents stored on IPFS and an AI risk service. I'll take one tender
+  from publication to payment and show each functional requirement as we go."</span></p>
+
+<div class="step"><div class="hd"><span class="n">1</span>Logging in and roles<span class="req">3.5.1</span></div><div class="bd">
+  <p><span class="lbl">Who</span> Menu → <span class="menu">Public (not logged in)</span> → <b>Log in</b></p>
+  <p><span class="lbl">Do</span> Email <code>officer@moh.test</code>, a wrong password, <span class="k">Log in</span>. Then switch the menu to <b>Mwila Banda</b>, then to <b>Grace Mulenga</b>, and point at the blue bar each time.</p>
+  <p><span class="lbl">See</span> <b>REFUSED</b> "Email or password is incorrect". The officer has Tenders, Evaluation, Contracts, Reports; the bidder only Tenders and My bids.</p>
+  <p><span class="lbl">Say</span> <span class="say">"Everyone logs in, and each role sees only its own functions. Five wrong passwords lock the account, and every attempt is in the audit log. A second step with a one-time code from an authenticator app is built in and can be switched on."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">2</span>Supplier registration<span class="req">3.5.2</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Public (not logged in)</span> → <b>Register</b></p>
+  <p><span class="lbl">Do</span> PACRA number <code>120260000105</code>, ZRA TPIN <code>1000000105</code>, any name, any e-mail, a password of 10+ characters → <span class="k">Register</span>.</p>
+  <p><span class="lbl">See</span> <b>REFUSED</b> "The ZRA tax clearance expired on 30 June 2026".</p>
+  <p><span class="lbl">Say</span> <span class="say">"A company registers with its PACRA number and ZRA TPIN. No account is created unless PACRA confirms the company and ZRA a valid tax clearance. PACRA and ZRA are stand-ins with test records, built to their interfaces."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">3</span>Publishing a tender<span class="req">3.5.3</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Mwila Banda · Procurement officer</span> → <b>Tenders</b></p>
+  <p><span class="lbl">Do</span> Keep the suggested <b>Reference</b> (write it down, e.g. <code>ZPPA/MOH/2026/DXXXX</code>) and the title. <b>Closes in (minutes)</b>: <code>3</code>. Tender document: <code>tender-document.txt</code> → <span class="k">Publish</span>.</p>
+  <p><span class="lbl">See</span> <b>OK</b> with the <b>document hash</b> (SHA-256), the <b>IPFS</b> address, the <b>transaction</b>, the <b>block number</b> and the closing time.</p>
+  <p><span class="lbl">Say</span> <span class="say">"The document is stored on IPFS and its fingerprint and closing time are recorded on the ledger, endorsed by both organisations. Neither can change it alone."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">4</span>Checking a document against the ledger<span class="req">3.5.3</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Public (not logged in)</span> → <b>Public records</b>, section <b>Check a document against the ledger</b></p>
+  <p><span class="lbl">Do</span> Document: <b>Tender document</b>; Tender or contract: your reference; File: <code>tender-document.txt</code> → <span class="k">Check</span>. Again with <code>tender-document-altered.txt</code>.</p>
+  <p><span class="lbl">See</span> <b>OK</b> "This file matches the hash on the ledger", then <b>NO MATCH</b> "…it has been altered".</p>
+  <p><span class="lbl">Say</span> <span class="say">"Anyone can check a copy. Someone changed the delivery period from 30 to 60 days, and the hash no longer matches."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">5</span>A sealed bid<span class="req">3.5.4</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Grace Mulenga · Bidder</span> → <b>Tenders</b></p>
+  <p><span class="lbl">Do</span> Tender: yours; Bid document: <code>bid-alpha.txt</code> → <span class="k">Submit sealed bid</span>. Then <span class="k">Check the receipt</span> and <span class="k">Check a forged copy</span>.</p>
+  <p><span class="lbl">See</span> <b>OK</b> "sealed and on the ledger" with the <b>encrypted file hash</b> and bidder code <code>SUP-…</code>; the receipt is valid; the forged copy is <b>REFUSED</b>.</p>
+  <p><span class="lbl">Say</span> <span class="say">"Each bid is encrypted with its own AES-256 key before it is stored. Only the encrypted file's hash goes on the ledger, so nobody, not even ZPPA, can read the price before opening. The bidder gets a signed receipt; changing it breaks the signature."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">6</span>A second bid<span class="req">3.5.4</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Peter Zulu · Bidder</span> → <b>Tenders</b></p>
+  <p><span class="lbl">Do</span> Same with <code>bid-bravo.txt</code> → <span class="k">Submit sealed bid</span>.</p>
+  <p><span class="lbl">See</span> <b>OK</b>, a second sealed bid.</p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">7</span>Committee, and trying to open early<span class="req">3.5.5</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Mwila Banda · Procurement officer</span> → <b>Evaluation</b> → click your tender</p>
+  <p><span class="lbl">Do</span> <span class="k">Appoint the committee: Chanda Mwape and Joseph Tembo</span>, then <span class="k">Open the bids</span>.</p>
+  <p><span class="lbl">See</span> Both members listed as "Not yet"; then <b>REFUSED</b> "Opening needs 2 committee approvals on the ledger; it has 0". Both bids show <b>Sealed</b>.</p>
+  <p><span class="lbl">Say</span> <span class="say">"Bids can only be opened after the closing time and with the committee's digital signatures. The ledger enforces this, not the screen."</span></p>
+</div></div>
+
+<div class="box wait"><b>Wait about 2 minutes, until the closing time shown at the top of the Evaluation page has passed.</b> Use the time to:
   <ul>
-    <li>Each person <b>logs in</b> with email and password, and sees <b>only their own role's pages</b> in the blue menu bar. For the presentation you log in once as the administrator and the team is logged in for you. (The second step, a code from an authenticator app, is built but switched off for now.)</li>
-    <li>The <b>user menu</b> at the top right switches between everyone you have logged in, and <b>Public (not logged in)</b> shows what anyone can see without an account. Switching does not log anyone out.</li>
-    <li>Statuses show as coloured tags (Open, Sealed, Paid, Held, Monitor…). Results appear as a box starting with <b>OK</b>, <b>REFUSED</b> (the system correctly said no), <b>NO MATCH</b> (an altered document was caught) or <b>ALERT</b> (the AI flagged a risk).</li>
-  </ul>
+    <li>switch to <span class="menu">Peter Zulu · Bidder</span> → <b>Tenders</b>: once closed, your tender is gone from the list. <span class="say">"Late bids are refused by the chaincode using the transaction time."</span></li>
+    <li>show <span class="menu">Grace Mulenga</span> → <b>My bids</b>: <span class="say">"The company bids under a code; its name is never written to the ledger."</span></li>
+    <li>or explain the design (two organisations, IPFS for documents, the ledger for fingerprints).</li>
+  </ul></div>
 
-  <h2>Before your lecturer arrives (10 minutes)</h2>
-  <ol>
-    <li>In Terminal run <code>~/procurement/scripts/start-demo.sh</code> and wait for <b>Ready.</b></li>
-    <li>Open <code>backend/data/live/demo-accounts.html</code> for the administrator's password. No phone or code is needed.</li>
-    <li>Open <b>http://localhost:3000</b> in Chrome (zoom to 110–125% for a projector).</li>
-    <li><b>Log in once, as the administrator</b>: email <code>admin@zppa.test</code>, the password from <code>demo-accounts.html</code>,
-      <b>Log in</b>. Presentation mode then logs in the whole team for you: the menu at the
-      top right lists the officer, Alpha Computers, Bravo Tech, both committee members, the inspector and the regulator.
-      Logins last 8 hours in that browser tab, so keep the tab open.
-      <br><span class="say">(Presentation mode is on only when started with <code>start-demo.sh</code>, works only after an administrator's log-in,
-      covers only these demo accounts, and is recorded in the audit log.)</span></li>
-    <li>Have a Finder window open on <code>docs/demo/</code> so the sample files are easy to pick.</li>
-  </ol>
+<div class="step"><div class="hd"><span class="n">8</span>Approving and opening the bids<span class="req">3.5.5</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Chanda Mwape · Evaluation committee</span> → <b>Evaluation</b> → your tender</p>
+  <p><span class="lbl">Do</span> <span class="k">Approve opening (signed on the ledger)</span>. Switch to <span class="menu">Joseph Tembo</span> (same page) → <span class="k">Approve opening (signed on the ledger)</span> → <span class="k">Open the bids</span>.</p>
+  <p><span class="lbl">See</span> Each approval with its time and transaction; both bids now <b>Opened</b> "matches its ledger hash".</p>
+  <p><span class="lbl">Say</span> <span class="say">"Each member signs with their own ledger identity. On opening, every bid is checked against its hash, so a swapped file would be caught."</span></p>
+</div></div>
 
-  <h2>Opening line</h2>
-  <p class="say">"This is my working prototype. It runs on a real Hyperledger Fabric blockchain shared by ZPPA and the Office of the
-    Auditor General, with documents on IPFS and an AI risk service. I'll take one tender from publication to payment, and show each
-    functional requirement as we go."</p>
-
-  <h2>The walkthrough</h2>
-  <table class="step">
-    <tr><th>#</th><th>User menu → page</th><th>Do</th><th>Point out / say</th></tr>
-
-    <tr><td>1</td><td><span class="who">Public</span> → Log in</td>
-      <td>Type <code>officer@moh.test</code> and a wrong password, click <b>Next</b>.</td>
-      <td><b>3.5.1</b> REFUSED. <span class="say">"Each person logs in with their password; a second step with a one-time code from an authenticator app is built in and can be switched on."</span>
-        Then switch between <b>Officer</b> and <b>Alpha</b> in the user menu: <span class="say">"Each role sees only its own pages."</span></td></tr>
-
-    <tr><td>2</td><td><span class="who">Public</span> → Register</td>
-      <td>PACRA <code>120260000105</code>, TPIN <code>1000000105</code>, any name, email and a 10-character password. <b>Register</b>.</td>
-      <td><b>3.5.2</b> REFUSED: "The ZRA tax clearance expired on 30 June 2026". <span class="say">"No account is created unless PACRA confirms the company and ZRA a valid tax clearance."</span></td></tr>
-
-    <tr><td>3</td><td><span class="who">Officer</span> → Tenders</td>
-      <td>Keep the suggested reference (note it down), set <b>Closes in</b> to <b>3</b>, choose <code>tender-document.txt</code>, <b>Publish</b>.</td>
-      <td><b>3.5.3</b> OK: the <b>document hash</b>, IPFS address, transaction and <b>block</b>. <span class="say">"The document's fingerprint and closing time are on the ledger, endorsed by both organisations."</span></td></tr>
-
-    <tr><td>4</td><td><span class="who">Public</span> → Public records</td>
-      <td>Under <b>Check a document</b>: Tender document, your reference, <code>tender-document.txt</code> → <b>Check</b>. Again with <code>tender-document-altered.txt</code>.</td>
-      <td><b>3.5.3</b> OK "matches the hash on the ledger", then <b>NO MATCH</b>. <span class="say">"Someone changed the delivery from 30 to 60 days and it is detected."</span></td></tr>
-
-    <tr><td>5</td><td><span class="who">Alpha</span> → Tenders</td>
-      <td>Pick the tender, choose <code>bid-alpha.txt</code>, <b>Submit sealed bid</b>. Then <b>Check the receipt</b> and <b>Check a forged copy</b>.</td>
-      <td><b>3.5.4</b> OK sealed bid with its encrypted file's hash; receipt valid; forged copy REFUSED. <span class="say">"Each bid is encrypted with its own AES-256 key; nobody can read the price before opening."</span></td></tr>
-
-    <tr><td>6</td><td><span class="who">Bravo</span> → Tenders</td>
-      <td>Same with <code>bid-bravo.txt</code>.</td>
-      <td>Second sealed bid.</td></tr>
-
-    <tr><td>7</td><td><span class="who">Officer</span> → Evaluation</td>
-      <td>Click your tender. <b>Appoint the committee</b>, then <b>Open the bids</b>.</td>
-      <td><b>3.5.5</b> REFUSED: "Opening needs 2 committee approvals on the ledger". <span class="say">"Bids open only after closing and with the committee's digital signatures; the ledger enforces it."</span></td></tr>
-  </table>
-
-  <div class="wait"><b>Wait about 2 minutes for the tender to close</b> (its closing time is on the Evaluation page). Meanwhile, switch to
-    <b>Bravo → Tenders</b> once it has closed: the tender is no longer offered. <span class="say">"Late bids are refused by the chaincode using the transaction time."</span>
-    You can also show <b>Alpha → My bids</b>: the company bids under a code, never its name on the ledger.</div>
-
-  <table class="step">
-    <tr><th>#</th><th>User menu → page</th><th>Do</th><th>Point out / say</th></tr>
-    <tr><td>8</td><td><span class="who">Member 1</span> → Evaluation → tender</td>
-      <td><b>Approve opening</b>. Switch to <span class="who">Member 2</span>, same page, <b>Approve opening</b>, then <b>Open the bids</b>.</td>
-      <td><b>3.5.5</b> Each approval shows its ledger transaction. Bids: "Opened: matches its ledger hash". <span class="say">"Every bid is checked against its hash, so a swapped file would be caught."</span></td></tr>
-
-    <tr><td>9</td><td><span class="who">Member 1</span>, then <span class="who">Member 2</span> → same page</td>
-      <td>Each enters price and score per bid and clicks <b>Save</b>: Alpha K54000 with 80 (member 2: 78); Bravo K57500 with 76 (member 2: 74).</td>
-      <td>The <b>Ranking</b> appears (70% technical, 30% price), Alpha on top.</td></tr>
-
-    <tr><td>10</td><td><span class="who">Member 2</span> → same page</td>
-      <td>Under <b>Recommend the award</b> pick the lower bid with no reason → <b>Recommend</b>. Then pick the top bid → <b>Recommend</b>.</td>
-      <td><b>3.5.5</b> REFUSED without a written justification; then the recommendation with its <b>report hash</b>.</td></tr>
-
-    <tr><td>11</td><td><span class="who">Officer</span> → Contracts</td>
-      <td><b>Award</b> your tender. On the contract page, choose <code>contract-signed.txt</code> → <b>Sign</b>.</td>
-      <td><b>3.5.6</b> and <b>3.5.7</b> ALERT: "The AI scored this award …; payments are held". Two milestones appear. <span class="say">"The award and payment schedule are on the ledger, and the AI scored the award."</span></td></tr>
-
-    <tr><td>12</td><td><span class="who">Inspector</span> → Contracts → the contract</td>
-      <td>On MS-1 choose <code>certificate-milestone-1.txt</code> → <b>Certify</b>.</td>
-      <td><b>3.5.6</b> ALERT "Certified, but the payment is HELD". <span class="say">"The ledger checks the certificate and would pay through IFMIS, but this contract is flagged as high risk."</span></td></tr>
-
-    <tr><td>13</td><td><span class="who">Regulator</span> → Risk alerts</td>
-      <td>Click the alert for your tender. Read the reasons. Keep <b>MONITOR</b> and the reason, <b>Record decision on the ledger</b>.</td>
-      <td><b>3.5.7</b> the AI's reasons in plain English (e.g. "This supplier has won 100% of this buyer's awards"). <b>3.5.8</b> OK, the decision's hash signed on the ledger. <span class="say">"The AI flags; a person decides."</span></td></tr>
-
-    <tr><td>14</td><td><span class="who">Officer</span> → Contracts → the contract</td>
-      <td><b>Retry payment</b>.</td>
-      <td><b>3.5.6</b> OK "Paid through IFMIS: IFMIS-2026-…", recorded on the ledger.</td></tr>
-
-    <tr><td>15</td><td><span class="who">Regulator</span> → History</td>
-      <td>Enter the contract number (AWD-…) → <b>Show</b>.</td>
-      <td><b>3.5.8</b> Every step from publication to payment, read from the ledger, with its transaction.</td></tr>
-
-    <tr><td>16</td><td><span class="who">Public</span> → Public records</td>
-      <td>Search your reference. Then <b>Check a document</b>: Completion certificate, the contract number, <code>certificate-milestone-1.txt</code>; then <code>certificate-milestone-1-altered.txt</code>. Then <b>Download all records</b>.</td>
-      <td><b>3.5.9</b> The tender, contract and payment without logging in; OK then <b>NO MATCH</b> (40 laptops changed to 38); the OCDS open-data file. <span class="say">"Companies are named; people and bid contents are not."</span></td></tr>
-
-    <tr><td>17</td><td><span class="who">Regulator</span> → Reports</td>
-      <td><b>PDF</b> for the procurement report (open it), then <b>open the e-mail inbox</b>.</td>
-      <td><b>3.5.10</b> Reports built from the ledger; the award and payment e-mails; the SMS list on the same page.</td></tr>
-  </table>
-
-  <h2>Closing line</h2>
-  <p class="say">"That was all ten functional requirements on the live network. Behind this prototype there is also the full interface for
-    each role, and 323 automated tests plus a 77-check system test that runs this same procurement automatically."</p>
-
-  <h2 class="break">If something goes wrong</h2>
+<div class="step"><div class="hd"><span class="n">9</span>Scoring<span class="req">3.5.5</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Joseph Tembo</span>, then <span class="menu">Chanda Mwape</span> → same page</p>
+  <p><span class="lbl">Do</span> In the <b>Bids</b> table, each member types the price and a score and clicks <span class="k">Save</span> on each row:</p>
   <table>
-    <tr><th>What happens</th><th>What to do</th></tr>
-    <tr><td>You land on the Log in page in the middle of the demo</td><td>The logins ended. Log in as the administrator again and the team comes back.</td></tr>
-    <tr><td>"Opening needs 2 committee approvals"</td><td>Both members must click <b>Approve opening</b> first, after the closing time.</td></tr>
-    <tr><td>The payment is paid straight away in step 12</td><td>The AI scored this award below 70. Say so, skip steps 13–14, and go to History.</td></tr>
-    <tr><td>A page says "Error" or nothing loads</td><td>Run <code>~/procurement/scripts/start-demo.sh</code> again, then reload the page (logins are kept).</td></tr>
-    <tr><td>You want a fresh run</td><td>Publish a new tender in step 3; each one gets its own reference.</td></tr>
+    <tr><th>Bid</th><th>Price</th><th>Joseph's score</th><th>Chanda's score</th></tr>
+    <tr><td>Alpha (first row)</td><td>138500</td><td>80</td><td>78</td></tr>
+    <tr><td>Bravo (second row)</td><td>142000</td><td>76</td><td>74</td></tr>
   </table>
+  <p><span class="lbl">See</span> The <b>Ranking (70% technical, 30% price)</b> table appears, with Alpha marked <b>(top)</b>.</p>
+</div></div>
 
-  <h2>Questions your lecturer may ask</h2>
-  <table>
-    <tr><th>Question</th><th>Short answer</th></tr>
-    <tr><td>Is this a real blockchain?</td><td>Yes: Hyperledger Fabric 2.5 with peers for ZPPA and the Auditor General and an orderer, in Docker. The block numbers are real blocks.</td></tr>
-    <tr><td>What stops ZPPA changing a record?</td><td>Every write needs both organisations to endorse it, and documents are checked against their hashes on the ledger.</td></tr>
-    <tr><td>Can the server read bids before opening?</td><td>By default it holds the keys until opening; an optional mode splits the key among the committee (Shamir's secret sharing) so nobody can open bids alone.</td></tr>
-    <tr><td>How accurate is the AI?</td><td>ROC-AUC 0.991 on held-out test data that includes synthetic risky cases, so real accuracy would be lower; that is why a regulator, not the AI, decides.</td></tr>
-    <tr><td>Why stand-ins for PACRA, ZRA and IFMIS?</td><td>The real services are not open to students; the stand-ins use the same kind of interface and are replaced by changing a URL.</td></tr>
-  </table>
+<div class="step"><div class="hd"><span class="n">10</span>The recommendation<span class="req">3.5.5</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Chanda Mwape</span> → same page, <b>Recommend the award</b></p>
+  <p><span class="lbl">Do</span> Choose the bid that is <b>not</b> (top), leave Reason empty → <span class="k">Recommend</span>. Then choose the <b>(top)</b> bid → <span class="k">Recommend</span>.</p>
+  <p><span class="lbl">See</span> <b>REFUSED</b> "…Write a justification of at least 50 characters"; then <b>Recommendation</b> with the <b>evaluation report hash</b>.</p>
+  <p><span class="lbl">Say</span> <span class="say">"The committee can depart from the ranking only with a written reason. The report's hash goes on the ledger with the award, so the evaluation cannot be changed afterwards."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">11</span>Award and contract<span class="req">3.5.6 · 3.5.7</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Mwila Banda · Procurement officer</span> → <b>Contracts</b></p>
+  <p><span class="lbl">Do</span> In <b>Ready to award</b>, <span class="k">Award</span> your tender. On the contract page, keep the two milestones (K69,250 each) and the inspector; Signed contract: <code>contract-signed.txt</code> → <span class="k">Sign</span>.</p>
+  <p><span class="lbl">See</span> Usually <b>ALERT</b> "The AI scored this award … a risk alert was raised, so payments are held". After signing: <b>Signed</b>, and MS-1 and MS-2 listed.</p>
+  <p><span class="lbl">Say</span> <span class="say">"The award and the payment schedule are on the ledger, and the AI scored the award as soon as it was made."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">12</span>Certifying a milestone<span class="req">3.5.6</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Bwalya Kunda · Inspector</span> → <b>Contracts</b> → click the contract</p>
+  <p><span class="lbl">Do</span> On the <b>MS-1</b> row choose <code>certificate-milestone-1.txt</code> → <span class="k">Certify</span>.</p>
+  <p><span class="lbl">See</span> <b>ALERT</b> "Certified, but the payment is HELD" with the ledger's reason; MS-1 shows <b>Held</b>.</p>
+  <p><span class="lbl">Say</span> <span class="say">"The ledger checks the certificate against the contract and would pay through IFMIS at once, but this contract has been flagged as high risk, so the money is held."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">13</span>The AI's reasons and the regulator's decision<span class="req">3.5.7 · 3.5.8</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Natasha Mumba · Regulator</span> → <b>Risk alerts</b> → click the alert for your tender</p>
+  <p><span class="lbl">Do</span> Read the reasons aloud. Keep <b>MONITOR</b> and the reason → <span class="k">Record decision on the ledger</span>.</p>
+  <p><span class="lbl">See</span> "Why the AI flagged it", e.g. "This supplier has won 100% of this buyer's awards", and "This explanation matches the hash recorded on the ledger"; then <b>OK</b>, the decision's hash signed on the ledger.</p>
+  <p><span class="lbl">Say</span> <span class="say">"Three models score each award: a supervised model, an Isolation Forest for unusual patterns, and a model of links between bidders. SHAP turns the score into reasons a person can check. In my demo data Alpha has won almost everything, which is exactly what the AI should notice. The AI flags; a person decides."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">14</span>Payment after review<span class="req">3.5.6</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Mwila Banda · Procurement officer</span> → <b>Contracts</b> → the contract</p>
+  <p><span class="lbl">Do</span> <span class="k">Retry payment</span> on MS-1.</p>
+  <p><span class="lbl">See</span> <b>OK</b> "Paid through IFMIS: IFMIS-2026-…, recorded on the ledger"; MS-1 shows <b>Paid</b>.</p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">15</span>The complete history<span class="req">3.5.8</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Natasha Mumba · Regulator</span> → <b>History</b></p>
+  <p><span class="lbl">Do</span> Type the contract number (<code>AWD-…</code>, shown on the contract page) → <span class="k">Show</span>.</p>
+  <p><span class="lbl">See</span> About 15 steps from <b>Tender published</b> to <b>Payment made</b>, each with its time and ledger transaction.</p>
+  <p><span class="lbl">Say</span> <span class="say">"A regulator can see the whole history of any procurement, read from the ledger."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">16</span>What the public can see and check<span class="req">3.5.9</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Public (not logged in)</span> → <b>Public records</b></p>
+  <p><span class="lbl">Do</span> Search your reference → <span class="k">Search</span>. Then Check a document: <b>Completion certificate</b>, the contract number, milestone <code>MS-1</code>, file <code>certificate-milestone-1.txt</code> → <span class="k">Check</span>; again with <code>certificate-milestone-1-altered.txt</code>. Then <span class="k">Download all records (OCDS JSON)</span>.</p>
+  <p><span class="lbl">See</span> The tender, the contract (to Alpha Computers) and the payment; <b>OK</b> then <b>NO MATCH</b>; a JSON file downloads.</p>
+  <p><span class="lbl">Say</span> <span class="say">"Anyone can check public spending without an account. Companies are named, as in award notices, but no people and no bid contents. The data downloads in the Open Contracting Data Standard."</span></p>
+</div></div>
+
+<div class="step"><div class="hd"><span class="n">17</span>Reports and notifications<span class="req">3.5.10</span></div><div class="bd">
+  <p><span class="lbl">Who</span> <span class="menu">Natasha Mumba · Regulator</span> → <b>Reports</b></p>
+  <p><span class="lbl">Do</span> <span class="k">PDF</span> on the procurement report (open the downloaded file), then <span class="k">Spreadsheet</span>. Click <b>open the e-mail inbox</b>; point at the SMS list.</p>
+  <p><span class="lbl">See</span> The PDF and spreadsheet; e-mails for the new tender, the award and the payment; the SMS messages.</p>
+  <p><span class="lbl">Say</span> <span class="say">"Reports are built from the ledger and the database on request, and key events send e-mails and text messages."</span></p>
+</div></div>
+
+<p><b>Closing line.</b> <span class="say">"That was all ten functional requirements on the live network. Behind this prototype there is also a full interface
+  for each role, more than 300 automated tests, and a 77-check system test that runs this same procurement automatically."</span></p>
+
+<!-- ============================================================ -->
+<h2 class="break">Part 4 · If something goes wrong</h2>
+<table>
+  <tr><th>What happens</th><th>What to do</th></tr>
+  <tr><td>A page says "Error", nothing loads, or "cannot connect"</td><td>Run <code>~/procurement/scripts/start-demo.sh</code> again, wait for <b>Ready.</b>, reload the page. Logins are kept.</td></tr>
+  <tr><td>You are sent to the Log in page in the middle</td><td>The logins ended. Log in as <code>admin@zppa.test</code> again; the team comes back.</td></tr>
+  <tr><td>"Email or password is incorrect" for the administrator</td><td>Copy the password again from <code>demo-accounts.html</code>. After 5 wrong tries the account locks for 15 minutes.</td></tr>
+  <tr><td>Your tender is not in a bidder's list (steps 5–6)</td><td>It has closed. Publish a new one (step 3) with <b>Closes in</b> 5 minutes and redo 5–7.</td></tr>
+  <tr><td>"Opening needs 2 committee approvals" in step 8</td><td>Both members must click <b>Approve opening</b>, after the closing time.</td></tr>
+  <tr><td>A score does not save</td><td>Both the price and the score (0 to 100) must be filled in on that row.</td></tr>
+  <tr><td>Step 11 shows no ALERT and step 12 shows <b>Paid</b></td><td>The AI scored this award below 70. Say so and skip steps 13–14.</td></tr>
+  <tr><td>You want to start the story again</td><td>Publish a new tender in step 3; every tender gets its own reference.</td></tr>
+</table>
+
+<h2>Part 5 · Questions your lecturer may ask</h2>
+<table>
+  <tr><th>Question</th><th>Short answer</th></tr>
+  <tr><td>Is this a real blockchain?</td><td>Yes: Hyperledger Fabric 2.5 with peers for ZPPA and the Office of the Auditor General and an ordering service, in Docker. The block numbers are real.</td></tr>
+  <tr><td>What stops ZPPA changing a record?</td><td>Every write needs endorsement from both organisations, and documents are checked against their hashes on the ledger.</td></tr>
+  <tr><td>Where is two-factor login?</td><td>Built and tested (a one-time code from an authenticator app), switched off for this demonstration with one setting.</td></tr>
+  <tr><td>Can the server read bids before opening?</td><td>By default it holds the keys until opening. An optional mode splits the key among the committee (Shamir's secret sharing), so nobody can open bids alone.</td></tr>
+  <tr><td>How accurate is the AI?</td><td>ROC-AUC 0.991 on held-out test data that includes synthetic risky cases, so real-world accuracy would be lower. That is why a regulator, not the AI, decides.</td></tr>
+  <tr><td>Why stand-ins for PACRA, ZRA and IFMIS?</td><td>The real services are not open to students; the stand-ins use the same kind of interface and are replaced by changing a URL.</td></tr>
+  <tr><td>How fast is it?</td><td>A single write takes about 2 seconds (the orderer's batching); under load it handled about 440 writes a second on this laptop (Hyperledger Caliper).</td></tr>
+</table>
+
+<h2>Part 6 · Afterwards</h2>
+<ul>
+  <li>To stop the web services: <code>~/procurement/scripts/stop-demo.sh</code>. The blockchain and databases keep their data.</li>
+  <li>Everything you did is on the ledger and in the audit log (<span class="menu">System Administrator</span> → <b>Audit log</b>).</li>
+  <li>After a laptop restart, <code>start-demo.sh</code> brings everything back with all data intact.</li>
+</ul>
+
 </div>
 </body>
 </html>
