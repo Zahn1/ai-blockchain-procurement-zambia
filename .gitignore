@@ -50,3 +50,6 @@ coverage/
 
 # Demo service logs (scripts/start-demo.sh)
 logs/
+
+# Obsidian per-device settings
+Ai and blockchain/.obsidian/workspace*.json
