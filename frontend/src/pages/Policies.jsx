@@ -44,9 +44,9 @@ export function PrivacyNotice() {
           tax-compliant, to keep bids sealed until opening, to pay suppliers, and to let regulators and auditors check what happened.</p>
         <p>Your mobile number is used only for procurement notifications, and you can remove it at any time.</p>
       </Section>
-      <Section title="What goes on the blockchain ledger">
-        <p><b>No personal data.</b> The ledger holds only document hashes, reference numbers, amounts and statuses. A company bids under a
-          code, not its name. Because the ledger cannot be changed, nothing personal is ever written to it.</p>
+      <Section title="What goes in the permanent record (blockchain)">
+        <p><b>No personal data.</b> The permanent record holds only document fingerprints, reference numbers, amounts and statuses. A company bids under a
+          code, not its name. Because it can never be changed, nothing personal is ever written to it.</p>
         <p>Bids are encrypted (AES-256) before they are stored, and can only be opened after the closing time with the committee's approval.</p>
       </Section>
       <Section title="Who can see it">
@@ -98,11 +98,11 @@ export function TermsOfUse() {
       <Section title="For officials">
         <ul className="list-disc space-y-1 pl-5">
           <li>Declare any conflict of interest before joining an evaluation committee.</li>
-          <li>Choosing a bid other than the top-ranked one needs a written reason, which is recorded on the ledger.</li>
+          <li>Choosing a bid other than the top-ranked one needs a written reason, which is kept in the permanent record.</li>
         </ul>
       </Section>
       <Section title="Records">
-        <p>Records written to the ledger are permanent and shared by ZPPA and the Office of the Auditor General. Published contracts and
+        <p>Entries in the permanent record cannot be changed or deleted, and are shared by ZPPA and the Office of the Auditor General. Published contracts and
           payments are public.</p>
       </Section>
       <Section title="Fair use">

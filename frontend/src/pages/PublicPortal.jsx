@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Download, FileCheck2, Search } from 'lucide-react';
 import { api, download } from '../lib/api.js';
 import { day, kwacha, when } from '../lib/format.js';
-import { Badge, Button, Card, Field, Input, Message, PageHeader, Spinner, Table, fileInputClass } from '../components/ui.jsx';
+import { Badge, Button, Card, Field, Input, Message, PageHeader, Spinner, Table, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
 
 const TABS = [['search', 'Search records'], ['verify', 'Check a document'], ['data', 'Open data']];
 
@@ -94,8 +94,8 @@ function Verify({ initial }) {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-      <Card title="Check a document against the ledger" className="lg:col-span-3"
-        description="The file is hashed (SHA-256) and the hash compared with the one recorded when it was published. The file itself is not stored.">
+      <Card title="Is this document genuine?" className="lg:col-span-3"
+        description="Choose a tender, contract or completion certificate you have been given, and we will tell you whether it is the original. Your file is not kept.">
         <form onSubmit={submit} className="space-y-5">
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-slate-800">What are you checking?</legend>
@@ -122,18 +122,21 @@ function Verify({ initial }) {
       </Card>
       <div className="lg:col-span-2">
         {result ? (
-          <Card title={result.matches ? 'Matches the ledger' : 'Does not match'} className={result.matches ? 'border-emerald-600' : 'border-red-600'}>
-            <div className="space-y-4 text-sm">
-              <Message tone={result.matches ? 'success' : 'error'}>
-                {result.matches ? `This file is the ${result.record} as recorded on the ledger.` : `This file is not the ${result.record} recorded on the ledger. It may have been altered.`}
-              </Message>
-              <div><p className="text-xs font-medium text-slate-500">Your file's SHA-256</p><p className="mt-0.5 break-all font-mono text-xs">{result.hash}</p></div>
-              <div><p className="text-xs font-medium text-slate-500">On the ledger</p>{result.onLedger.map((h) => <p key={h} className="mt-0.5 break-all font-mono text-xs">{h}</p>)}</div>
+          <Card className={result.matches ? 'border-emerald-600' : 'border-red-600'}>
+            <div className="space-y-3 text-center">
+              <p className={`text-5xl font-bold ${result.matches ? 'text-emerald-700' : 'text-red-700'}`} aria-hidden>{result.matches ? '✓' : '✗'}</p>
+              <h2 className={`text-xl font-semibold ${result.matches ? 'text-emerald-800' : 'text-red-800'}`}>{result.matches ? 'Genuine' : 'Not the original'}</h2>
+              <p className="text-sm text-slate-700">{result.matches ? `This is exactly the ${result.record} that was recorded.`
+                : `This file is different from the ${result.record} that was recorded. It may have been altered.`}</p>
             </div>
+            <TechnicalDetails note="A digital fingerprint (SHA-256) of your file, compared with the one kept in the permanent record (blockchain ledger)." items={[
+              ["Your file's fingerprint", <span className="break-all font-mono text-xs">{result.hash}</span>],
+              ['Recorded fingerprint', <span className="break-all font-mono text-xs">{result.onLedger.join(' ')}</span>],
+            ]} />
           </Card>
         ) : (
           <Card title="Why this matters">
-            <p className="text-sm text-slate-600">A document's SHA-256 hash changes completely if even one character changes. Because the hash was written to a ledger shared by ZPPA and the Office of the Auditor General when the document was published, nobody can quietly swap in a different version.</p>
+            <p className="text-sm text-slate-600">Every document gets a unique digital fingerprint when it is recorded. Change even one letter and the fingerprint no longer matches. The fingerprints are kept in a permanent record shared by ZPPA and the Office of the Auditor General, so nobody can quietly swap in a different version.</p>
           </Card>
         )}
       </div>
@@ -146,7 +149,7 @@ function OpenData() {
   return (
     <Card title="Open Contracting Data Standard (OCDS 1.1)">
       <div className="max-w-3xl space-y-4 text-sm text-slate-700">
-        <p>Every procurement as a compiled OCDS release: the tender with its amendments and document hashes, the award, the contract with its milestones, and each payment made through IFMIS. It is built from the ledger when you download it.</p>
+        <p>Every procurement as a compiled OCDS release: the tender with its amendments and document fingerprints, the award, the contract with its milestones, and each payment made through IFMIS. It is built from the permanent record when you download it.</p>
         <p>Bid contents and personal data are not published. Companies are named, as in award notices; individual people are not.</p>
         <p className="text-slate-600">Licence: <a className="font-medium text-brand-700 hover:underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">Creative Commons Attribution 4.0</a>. One procurement can be downloaded from its row under Search records.</p>
         <Button busy={busy} onClick={async () => { setBusy(true); try { await download('/public/ocds'); } finally { setBusy(false); } }}>

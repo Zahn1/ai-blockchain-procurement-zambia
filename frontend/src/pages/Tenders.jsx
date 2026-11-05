@@ -23,7 +23,7 @@ export default function Tenders() {
 
   return (
     <>
-      <PageHeader title="Tenders" description="Each tender's document is stored on IPFS and its SHA-256 hash and closing time are recorded on the ledger."
+      <PageHeader title="Tenders" description="Every tender is published to a permanent record, so its document and closing time cannot be quietly changed."
         actions={<ButtonLink to="/tenders/new"><Plus className="h-4 w-4" aria-hidden /> Publish tender</ButtonLink>} />
       {error && <Message tone="error">{error}</Message>}
       <Card padded={false}>

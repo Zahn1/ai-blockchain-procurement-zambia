@@ -42,7 +42,7 @@ export default function ProcurementHistory() {
 
   return (
     <>
-      <PageHeader title="Procurement history" description="Every recorded step of a procurement, read from the ledger. Steps kept off the ledger are labelled, with their hash recorded on it." />
+      <PageHeader title="Procurement history" description="Every step of a procurement, from publication to payment, read from the permanent record." />
       <form className="mb-6 flex max-w-xl gap-2" onSubmit={(e) => { e.preventDefault(); navigate(`?ref=${encodeURIComponent(query.trim())}`); }}>
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
@@ -70,7 +70,7 @@ export default function ProcurementHistory() {
                       </div>
                       {e.detail && <p className="mt-0.5 break-words text-sm text-slate-600">{readable(e.detail)}</p>}
                       <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        {e.txId ? <>Transaction <Hash value={e.txId} n={10} /></> : <span>{e.source === 'ledger' ? 'Read from the ledger' : e.source}</span>}
+                        {e.txId ? <>Record ID <Hash value={e.txId} n={10} /></> : <span>{e.source === 'ledger' ? 'From the permanent record' : e.source}</span>}
                       </p>
                     </li>
                   ))}

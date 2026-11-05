@@ -41,7 +41,7 @@ describe('users', () => {
     expect([...screen.getByLabelText('Role').options].map((o) => o.value)).not.toContain('SUPPLIER');
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'REGULATOR' } });
     expect(screen.getByLabelText('Procuring entity')).not.toBeRequired();
-    expect(screen.getByText('Gets their own ledger identity to sign with')).toBeInTheDocument();
+    expect(screen.getByText('Gets their own digital signature for approvals')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'OFFICER' } });
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jane Phiri' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jane@moh.test' } });

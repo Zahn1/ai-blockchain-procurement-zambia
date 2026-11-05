@@ -45,7 +45,7 @@ function Sidebar({ onNavigate }) {
         ))}
       </nav>
       <div className="border-t border-slate-200 px-5 py-4 text-xs leading-relaxed text-slate-500">
-        Ledger shared by ZPPA and the Office of the Auditor General
+        Records kept in a permanent record shared by ZPPA and the Auditor General
       </div>
     </div>
   );

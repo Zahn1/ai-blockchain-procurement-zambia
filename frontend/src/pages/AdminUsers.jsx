@@ -30,7 +30,7 @@ function AddUser({ entities, onAdded, onCancel }) {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Full name" id="u-name"><Input id="u-name" required value={form.name} onChange={set('name')} /></Field>
           <Field label="Email" id="u-email"><Input id="u-email" type="email" required autoComplete="off" value={form.email} onChange={set('email')} /></Field>
-          <Field label="Role" id="u-role" hint={SIGNS_ON_LEDGER.includes(form.role) ? 'Gets their own ledger identity to sign with' : null}>
+          <Field label="Role" id="u-role" hint={SIGNS_ON_LEDGER.includes(form.role) ? 'Gets their own digital signature for approvals' : null}>
             <Select id="u-role" value={form.role} onChange={set('role')}>
               {STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_NAMES[r]}</option>)}
             </Select>
@@ -114,7 +114,7 @@ export default function AdminUsers() {
                 </Select>
               )) },
             { key: 'entity', label: 'Entity', mono: true, render: (u) => u.entity ?? '–' },
-            { key: 'ledger', label: 'Ledger identity', mono: true, render: (u) => u.fabricIdentity ?? '–' },
+            { key: 'ledger', label: 'Digital signature ID', mono: true, render: (u) => u.fabricIdentity ?? '–' },
             { key: 'totp', label: 'Authenticator', render: (u) => (u.totpEnabled ? <Badge tone="success">Set up</Badge> : <Badge>At next sign-in</Badge>) },
             { key: 'status', label: 'Status', render: (u) => (u.status === 'ACTIVE' ? <Badge tone="success">Active</Badge> : <Badge tone="danger">Suspended</Badge>) },
             { key: 'actions', label: '', align: 'right', render: (u) => u.id !== me.id && (

@@ -5,7 +5,7 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ROLE_NAMES, day, kwacha, kwachaShort, when } from '../lib/format.js';
 import { contractLink, contractStage } from './Contracts.jsx';
-import { Badge, Card, Figures, Message, PageHeader, Score, Spinner, Table } from '../components/ui.jsx';
+import { Badge, Card, Figures, Message, NextStep, PageHeader, Score, Spinner, Table } from '../components/ui.jsx';
 
 // [label, value, tone, hint]: tone only when the figure needs someone's attention
 const STATS = {
@@ -44,6 +44,26 @@ const STATS = {
     ['Bidders', f.bidders, null, `${f.procuringEntities} procuring entities`],
     ['Failed sign-ins (24 h)', f.failedSignIns24h, f.failedSignIns24h && 'warning'],
   ],
+};
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// The single most useful next action for each role, from its figures: [title, explanation, link, button]
+const NEXT = {
+  OFFICER: (f) => (f.awaitingEvaluation ? [`${plural(f.awaitingEvaluation, 'tender has', 'tenders have')} closed and need evaluating`, 'Appoint the committee so it can open and score the bids.', '/evaluation', 'Go to evaluation']
+    : f.paymentsHeld ? [`${plural(f.paymentsHeld, 'payment is', 'payments are')} on hold`, 'A regulator is reviewing a risk alert. You can retry the payment once they decide.', '/contracts', 'View contracts']
+      : ['Nothing is waiting for you', 'You can publish a new tender whenever you are ready.', '/tenders/new', 'Publish a tender']),
+  SUPPLIER: (f) => (f.openTenders ? [`${plural(f.openTenders, 'tender is', 'tenders are')} open for bids`, 'Your bid is locked as soon as you submit it, so nobody can see it before the closing time.', '/bids/new', 'Submit a bid']
+    : ['No tenders are open right now', 'We will e-mail you when a new tender is published.']),
+  COMMITTEE: (f) => (f.awaitingMyApproval ? [`${plural(f.awaitingMyApproval, 'tender is', 'tenders are')} waiting for your approval to open the bids`, 'The bids can only be opened once enough committee members approve.', '/evaluation', 'Approve opening']
+    : f.bidsAwaitingMyScore ? [`${plural(f.bidsAwaitingMyScore, 'bid is', 'bids are')} waiting for your score`, 'Give each bid a technical score from 0 to 100.', '/evaluation', 'Score bids']
+      : ['Nothing is waiting for you', 'You will be told when you are appointed to a committee.']),
+  INSPECTOR: (f) => (f.awaitingCertificate ? [`${plural(f.awaitingCertificate, 'stage of work is', 'stages of work are')} waiting for your certificate`, 'Upload your signed completion certificate once you have checked the work. This releases the payment.', '/contracts', 'Certify work']
+    : ['Nothing is waiting for you', 'You will be told when a contract names you as the inspector.']),
+  REGULATOR: (f) => (f.unreviewedAlerts ? [`${plural(f.unreviewedAlerts, 'risk alert needs', 'risk alerts need')} your decision`, 'Read why each one was flagged, then decide. Payments stay on hold until you do.', '/oversight', 'Review alerts']
+    : ['No alerts are waiting', 'You can look up the full history of any procurement.', '/oversight/history', 'Procurement history']),
+  ADMIN: (f) => (f.failedSignIns24h ? [`${plural(f.failedSignIns24h, 'failed sign-in')} in the last 24 hours`, 'Check the audit log for anything unusual.', '/admin/audit', 'Open the audit log']
+    : ['Nothing needs your attention', 'You can add users or change roles at any time.', '/admin/users', 'Manage users']),
 };
 
 function OpenTenders() {
@@ -151,6 +171,7 @@ export default function Dashboard() {
       <PageHeader meta={today} title="Dashboard"
         description={user.role === 'SUPPLIER' ? `${user.companyName} · bidder reference ${user.supplierRef}` : `${ROLE_NAMES[user.role]} · ${user.name}`} />
       {error && <Message tone="error">{error}</Message>}
+      {data && (() => { const [title, text, to, action] = NEXT[user.role](data.figures); return <NextStep title={title} to={to} action={action}>{text}</NextStep>; })()}
       {!data ? <Spinner /> : (
         <Figures items={STATS[user.role](data.figures).map(([label, value, tone, hint]) => ({ label, value, tone, hint }))} />
       )}
@@ -161,15 +182,15 @@ export default function Dashboard() {
         {user.role === 'SUPPLIER' ? (
           <Card title="Open tenders" padded={false}><OpenTenders /></Card>
         ) : (
-          <Card title="Record integrity">
+          <Card title="How records are protected">
             <dl className="space-y-4 text-sm">
               <div>
-                <dt className="font-medium text-slate-900">Shared ledger</dt>
-                <dd className="mt-0.5 text-slate-600">Every tender, bid, award, certificate and payment is a transaction endorsed by both ZPPA and the Office of the Auditor General.</dd>
+                <dt className="font-medium text-slate-900">Permanent record</dt>
+                <dd className="mt-0.5 text-slate-600">Every tender, bid, award and payment is kept in a record shared by ZPPA and the Auditor General. Neither can change it alone.</dd>
               </div>
               <div>
-                <dt className="font-medium text-slate-900">Document fingerprints</dt>
-                <dd className="mt-0.5 text-slate-600">Documents stay off the ledger; their SHA-256 hashes are on it, so any change is detected.</dd>
+                <dt className="font-medium text-slate-900">Digital fingerprints</dt>
+                <dd className="mt-0.5 text-slate-600">Each document gets a unique fingerprint. Change one letter and it no longer matches, so tampering shows.</dd>
               </div>
               <div>
                 <dt className="font-medium text-slate-900">Risk scoring</dt>

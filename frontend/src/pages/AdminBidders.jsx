@@ -32,7 +32,7 @@ function Bidders() {
           { key: 'companyName', label: 'Company', render: (s) => <>{s.companyName}<br /><span className="text-xs text-slate-500">{s.users.join(', ')}</span></> },
           { key: 'pacraNumber', label: 'PACRA number', mono: true },
           { key: 'tpin', label: 'TPIN', mono: true },
-          { key: 'supplierRef', label: 'Ledger code', mono: true },
+          { key: 'supplierRef', label: 'Bidder code', mono: true },
           { key: 'clearance', label: 'Tax clearance', nowrap: true, render: (s) => {
             const expired = new Date(s.taxClearanceExpiry) < new Date();
             return <span className={expired ? 'font-medium text-red-700' : ''}>{expired ? 'Expired ' : 'Until '}{day(s.taxClearanceExpiry)}</span>;

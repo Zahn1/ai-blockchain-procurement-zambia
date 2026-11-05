@@ -31,14 +31,14 @@ function Awardable() {
       const c = await api('/contracts/award', { body: { reference } });
       navigate(contractLink(c.awardId), { state: { awarded: c } });
     } catch (err) {
-      setError(err.fromLedger ? `The ledger refused the award: ${err.message}` : err.message);
+      setError(err.fromLedger ? `The award was refused: ${err.message}` : err.message);
       setBusy('');
     }
   }
 
   if (!rows?.length) return null;
   return (
-    <Card title="Ready to award" description="The committee has recommended a bid. The award records the evaluation report's hash on the ledger and starts the standstill period." padded={false}>
+    <Card title="Ready to award" description="The committee has recommended a bid. Awarding it locks the evaluation report and gives other bidders time to object." padded={false}>
       {error && <div className="border-b border-slate-200 p-4"><Message tone="error">{error}</Message></div>}
       <Table rows={rows} rowKey={(r) => r.reference} columns={[
         { key: 'reference', label: 'Tender', mono: true },
@@ -60,8 +60,8 @@ export default function Contracts() {
   return (
     <>
       <PageHeader title="Contracts" description={officer
-        ? 'Awards, signed contracts and milestone payments. A payment is made through IFMIS only when the ledger confirms the milestone is certified, within the terms and not flagged as high risk.'
-        : 'Contracts you are the inspector for. Your signed completion certificate is checked against the milestone terms on the ledger.'} />
+        ? 'Awards, signed contracts and milestone payments. A stage is paid only when the inspector has confirmed it is done, the amount matches the contract, and it is not flagged as high risk.'
+        : 'Contracts you inspect. When a stage of the work is done, upload your signed completion certificate to release the payment.'} />
       {error && <Message tone="error">{error}</Message>}
       <div className="space-y-6">
         {officer && <Awardable />}

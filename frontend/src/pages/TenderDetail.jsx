@@ -5,7 +5,7 @@ import { Download, Send } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { kwacha, tenderStage, when } from '../lib/format.js';
-import { BackLink, Badge, Button, ButtonLink, Card, Details, Field, Hash, Message, PageHeader, Spinner, Table, fileInputClass } from '../components/ui.jsx';
+import { BackLink, Badge, Button, ButtonLink, Card, Details, Field, Hash, Message, PageHeader, Spinner, Table, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
 
 function VerifyDocument({ reference }) {
   const [file, setFile] = useState(null);
@@ -25,17 +25,17 @@ function VerifyDocument({ reference }) {
   }
 
   return (
-    <Card title="Check a document" description="Is a copy you hold the one that was published? Its hash is compared with the ledger.">
+    <Card title="Check a document" description="Is a copy you hold the genuine one? Choose the file and we will tell you.">
       <form onSubmit={check} className="space-y-4">
         <Field label="Document" id="verify-file">
           <input id="verify-file" type="file" required onChange={(e) => { setFile(e.target.files[0] ?? null); setResult(null); }}
             className={fileInputClass} />
         </Field>
-        <Button type="submit" variant="secondary" busy={busy}>Check against the ledger</Button>
+        <Button type="submit" variant="secondary" busy={busy}>Check the document</Button>
         {error && <Message tone="error">{error}</Message>}
         {result && (result.matches
-          ? <Message tone="success" title="Matches the ledger">This is the document that was published. SHA-256 <code className="break-all font-mono text-xs">{result.hash}</code></Message>
-          : <Message tone="error" title="Does not match">This file differs from the published document. Its SHA-256 is <code className="break-all font-mono text-xs">{result.hash}</code></Message>)}
+          ? <Message tone="success" title="✓ Genuine">This is exactly the document that was published.</Message>
+          : <Message tone="error" title="✗ Not the original">This file is different from the published document. It may have been altered.</Message>)}
       </form>
     </Card>
   );
@@ -70,7 +70,7 @@ export default function TenderDetail() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <Card title="Ledger record">
+          <Card title="Tender details">
             <Details items={[
               ['Estimated value', kwacha(t.estValue)],
               ['Closes', when(t.closingTime)],
@@ -78,28 +78,30 @@ export default function TenderDetail() {
               ['Version', t.version],
               ['Committee approvals to open bids', `${t.approvals.length} of ${t.quorum}`],
               ['Bids opened', t.openingApproved ? 'Yes' : 'No'],
-              ['Document hash (SHA-256)', <Hash value={t.docHashes[0]} n={24} />],
+            ]} />
+            <TechnicalDetails items={[
+              ['Document fingerprint (SHA-256)', <Hash value={t.docHashes[0]} n={24} />],
               offChain && ['Publishing transaction', <Hash value={offChain.txId} n={24} />],
             ]} />
           </Card>
 
-          <Card title={`Sealed bids (${bids.length})`} description="Each bid is encrypted before it leaves the server; only its hash is on the ledger." padded={false}>
+          <Card title={`Sealed bids (${bids.length})`} description="Each bid is locked (encrypted) when it arrives. Nobody can read it until the committee opens the bids." padded={false}>
             <Table rows={bids} rowKey={(b) => b.id} empty={open ? 'No bids yet.' : 'No bids were received.'} columns={[
               { key: 'id', label: 'Bid', mono: true, render: (b) => <>{b.id}{mine(b) && <span className="ml-2 font-sans text-slate-500">(yours)</span>}</> },
               { key: 'supplierRef', label: 'Bidder code', mono: true },
               { key: 'submittedAt', label: 'Submitted', nowrap: true, render: (b) => when(b.submittedAt) },
-              { key: 'cipherHash', label: 'Encrypted file hash', render: (b) => <Hash value={b.cipherHash} /> },
+              { key: 'cipherHash', label: 'Fingerprint', render: (b) => <Hash value={b.cipherHash} /> },
               { key: 'opened', label: 'Status', render: (b) => (b.opened ? <Badge tone="info">Opened</Badge> : <Badge>Sealed</Badge>) },
             ]} />
           </Card>
 
-          <Card title="Version history" description="Every change to this tender is a new ledger transaction; earlier versions cannot be altered." padded={false}>
+          <Card title="Version history" description="Every change to this tender is kept. Earlier versions can never be altered or deleted." padded={false}>
             <Table rows={[...history].reverse()} rowKey={(h) => h.txId} columns={[
               { key: 'version', label: 'Version', align: 'right', render: (h) => h.tender?.version ?? '–' },
               { key: 'timestamp', label: 'Recorded', nowrap: true, render: (h) => when(h.timestamp) },
-              { key: 'status', label: 'Ledger status', render: (h) => <span className="font-mono text-xs">{h.tender?.status}</span> },
+              { key: 'status', label: 'Status', render: (h) => <span className="font-mono text-xs">{h.tender?.status}</span> },
               { key: 'change', label: 'Change', wide: true, render: (h) => describe(h, history) },
-              { key: 'txId', label: 'Transaction', render: (h) => <Hash value={h.txId} /> },
+              { key: 'txId', label: 'Record ID', render: (h) => <Hash value={h.txId} /> },
             ]} />
           </Card>
         </div>

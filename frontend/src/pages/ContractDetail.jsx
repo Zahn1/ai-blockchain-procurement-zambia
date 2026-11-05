@@ -6,12 +6,12 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { day, kwacha, when } from '../lib/format.js';
-import { BackLink, Badge, Button, Card, Details, Field, Figures, Hash, Input, Message, PageHeader, Score, Select, Spinner, Table, fileInputClass } from '../components/ui.jsx';
+import { BackLink, Badge, Button, Card, Details, Field, Figures, Hash, Input, Message, PageHeader, Score, Select, Spinner, Table, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
 import { contractStage } from './Contracts.jsx';
 import { tenderLink } from './Tenders.jsx';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lusaka' }); // YYYY-MM-DD in Zambia
-const errorText = (err) => (err.fromLedger ? `The ledger refused this: ${err.message}` : err.message);
+const errorText = (err) => (err.fromLedger ? `Refused: ${err.message}` : err.message);
 
 function SignContract({ c, reload }) {
   const [inspectors, setInspectors] = useState(null);
@@ -40,7 +40,7 @@ function SignContract({ c, reload }) {
   }
 
   return (
-    <Card title="Sign the contract" description="Records the signed contract's hash and the payment schedule on the ledger, and names the inspector who certifies each milestone.">
+    <Card title="Sign the contract" description="Locks the signed contract and payment schedule in the permanent record, and names the inspector who confirms each stage is done.">
       {inStandstill && <div className="mb-5"><Message tone="warning" title="Standstill period">Unsuccessful bidders can challenge the award until {when(c.standstillEnds)}. The contract can be signed after that.</Message></div>}
       <form onSubmit={submit} className="space-y-5">
         <fieldset>
@@ -73,12 +73,12 @@ function SignContract({ c, reload }) {
               {(inspectors ?? []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </Select>
           </Field>
-          <Field label="Signed contract" id="contract-file" hint="Its SHA-256 hash goes on the ledger">
+          <Field label="Signed contract" id="contract-file" hint="Its digital fingerprint is kept, so any later change shows">
             <input id="contract-file" type="file" required onChange={(e) => setFile(e.target.files[0] ?? null)} className={fileInputClass} />
           </Field>
         </div>
         {error && <Message tone="error">{error}</Message>}
-        <Button type="submit" busy={busy} disabled={!balanced || inStandstill}>{busy ? 'Recording on the ledger…' : 'Sign contract'}</Button>
+        <Button type="submit" busy={busy} disabled={!balanced || inStandstill}>{busy ? 'Signing…' : 'Sign contract'}</Button>
       </form>
     </Card>
   );
@@ -109,19 +109,19 @@ function Certify({ c, m, reload, onClose }) {
       <Card title={`${m.milestoneId} certified`} actions={<Button variant="ghost" onClick={onClose}>Close</Button>}>
         <div className="space-y-4">
           <Message tone={paid ? 'success' : 'warning'} title={paid ? `Paid through IFMIS: ${result.payment.ifmisRef}` : 'Payment held'}>
-            {paid ? 'The IFMIS payment reference is recorded on the ledger.' : result.payment.reason}
+            {paid ? 'The payment reference is kept in the permanent record.' : result.payment.reason}
           </Message>
-          <Details items={[
-            ['Certificate hash (SHA-256)', <Hash value={result.certificateHash} n={20} />],
+          {result.risk && <Details items={[['Contract risk score', <Score value={result.risk.score} />]]} />}
+          <TechnicalDetails className="mt-0" items={[
+            ['Certificate fingerprint (SHA-256)', <Hash value={result.certificateHash} n={20} />],
             ['Certificate transaction', <Hash value={result.certifyTxId} n={20} />],
-            result.risk && ['Contract risk score', <Score value={result.risk.score} />],
           ]} />
         </div>
       </Card>
     );
   }
   return (
-    <Card title={`Certify ${m.milestoneId}: ${m.description}`} description={`${kwacha(m.amountNgwee)}, due ${day(m.dueDate)}. The ledger checks the certificate against these terms.`}
+    <Card title={`Certify ${m.milestoneId}: ${m.description}`} description={`${kwacha(m.amountNgwee)}, due ${day(m.dueDate)}. The certificate is checked against these terms.`}
       actions={<Button variant="ghost" onClick={onClose}>Cancel</Button>}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -129,7 +129,7 @@ function Certify({ c, m, reload, onClose }) {
           <Field label="Completion date" id="completion"><Input id="completion" type="date" max={today()} required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         </div>
         {error && <Message tone="error">{error}</Message>}
-        <Button type="submit" busy={busy}>{busy ? 'Checking on the ledger…' : 'Certify and request payment'}</Button>
+        <Button type="submit" busy={busy}>{busy ? 'Checking…' : 'Certify and request payment'}</Button>
       </form>
     </Card>
   );
@@ -139,7 +139,7 @@ function PaymentStatus({ m }) {
   if (m.paymentStatus === 'PAID') return <span className="flex flex-col gap-0.5"><Badge tone="success">Paid {day(m.paidAt)}</Badge><span className="font-mono text-xs text-slate-500">{m.ifmisRef}</span></span>;
   if (m.paymentStatus === 'HELD') return <span className="flex flex-col gap-0.5"><Badge tone="danger">Held</Badge><span className="text-xs text-slate-600">{m.paymentNote}</span></span>;
   if (m.certifyTxId) return <Badge tone="info">Certified</Badge>;
-  return <Badge>Not yet certified</Badge>;
+  return <Badge>Waiting</Badge>;
 }
 
 export default function ContractDetail() {
@@ -181,7 +181,7 @@ export default function ContractDetail() {
           <Link to={tenderLink(c.tenderRef)} className="font-mono text-xs text-brand-700 hover:underline">{c.tenderRef}</Link></span>} />
 
       {awarded && (
-        <div className="mb-6"><Message tone={awarded.risk?.alert ? 'warning' : 'success'} title="Award recorded on the ledger">
+        <div className="mb-6"><Message tone={awarded.risk?.alert ? 'warning' : 'success'} title="Award recorded">
           The standstill period runs until {when(awarded.standstillEnds)}.
           {awarded.risk && <> The AI risk score for this award is {awarded.risk.score}{awarded.risk.alert ? `; alert ${awarded.risk.alertId} was raised and payments on this contract are held until a regulator decides.` : '.'}</>}
         </Message></div>
@@ -194,7 +194,7 @@ export default function ContractDetail() {
 
       <Figures items={[
         { label: 'Contract value', value: kwacha(c.amountNgwee) },
-        { label: 'Paid to date (ledger)', value: kwacha(c.ledger.paidTotal) },
+        { label: 'Paid to date', value: kwacha(c.ledger.paidTotal) },
         { label: 'Milestones paid', value: c.milestones.length ? `${c.milestones.filter((m) => m.paymentStatus === 'PAID').length} of ${c.milestones.length}` : '–' },
         { label: 'Unresolved high-risk alerts', value: unresolved.length, tone: unresolved.length ? 'danger' : null },
       ]} />
@@ -205,12 +205,11 @@ export default function ContractDetail() {
           {c.status !== 'AWARDED' && (
             <Card title="Milestones" padded={false}>
               <Table rows={c.milestones} rowKey={(m) => m.milestoneId} columns={[
-                { key: 'milestoneId', label: 'ID', mono: true },
-                { key: 'description', label: 'Milestone', wide: true },
+                { key: 'description', label: 'Milestone', render: (m) => <span>{m.description}<br /><span className="font-mono text-xs text-slate-500">{m.milestoneId}</span></span> },
                 { key: 'amount', label: 'Amount', align: 'right', render: (m) => kwacha(m.amountNgwee) },
                 { key: 'dueDate', label: 'Due', nowrap: true, render: (m) => day(m.dueDate) },
-                { key: 'certificate', label: 'Certificate', render: (m) => (m.certificateHash ? <span className="flex flex-col gap-0.5"><Hash value={m.certificateHash} n={10} /><span className="text-xs text-slate-500">{m.certifiedBy}, {day(m.completionDate)}</span></span> : '–') },
-                { key: 'payment', label: 'Payment', wide: true, render: (m) => <PaymentStatus m={m} /> },
+                { key: 'certificate', label: 'Work done?', render: (m) => (m.certificateHash ? <span className="flex flex-col gap-0.5" title={`Certificate fingerprint ${m.certificateHash}`}><span className="text-sm font-medium text-emerald-700">✓ Certified</span><span className="text-xs text-slate-500">{m.certifiedBy}, {day(m.completionDate)}</span></span> : <span className="text-slate-500">Not yet</span>) },
+                { key: 'payment', label: 'Payment', render: (m) => <PaymentStatus m={m} /> },
                 ...(inspector || officer ? [{ key: 'action', label: '', align: 'right', render: (m) => {
                   if (inspector && !m.certifyTxId) return <Button variant="secondary" className="min-h-8 px-3 py-1" onClick={() => setCertifying(m.milestoneId)}>Certify</Button>;
                   if (officer && m.paymentStatus === 'HELD') {
@@ -225,24 +224,26 @@ export default function ContractDetail() {
           {ms && <Certify key={ms.milestoneId} c={c} m={ms} reload={load} onClose={() => setCertifying(null)} />}
         </div>
 
-        <Card title="Ledger record">
+        <Card title="Contract details">
           <dl className="space-y-3 text-sm">
             {[
               ['Bid', <span className="font-mono">{c.bidId}</span>],
               ['Bidder code', <span className="font-mono">{c.supplierRef}</span>],
-              ['Ledger status', <span className="font-mono text-xs">{c.ledger.status}</span>],
               ['Awarded', when(c.awardedAt)],
-              ['Award transaction', <Hash value={c.awardTxId} />],
-              ['Evaluation report hash', <Hash value={c.evalHash} />],
-              ['Standstill ends', when(c.standstillEnds)],
+              ['Objections can be raised until', when(c.standstillEnds)],
               c.signedAt && ['Signed', when(c.signedAt)],
-              c.contractHash && ['Contract hash', <Hash value={c.contractHash} />],
-              c.signTxId && ['Signing transaction', <Hash value={c.signTxId} />],
               c.inspector && ['Inspector', c.inspector.name],
             ].filter(Boolean).map(([k, v]) => (
               <div key={k}><dt className="text-xs font-medium text-slate-500">{k}</dt><dd className="mt-0.5 text-slate-900">{v}</dd></div>
             ))}
           </dl>
+          <TechnicalDetails items={[
+            ['Status in the ledger', <span className="font-mono text-xs">{c.ledger.status}</span>],
+            ['Award transaction', <Hash value={c.awardTxId} />],
+            ['Evaluation report fingerprint', <Hash value={c.evalHash} />],
+            c.contractHash && ['Contract fingerprint', <Hash value={c.contractHash} />],
+            c.signTxId && ['Signing transaction', <Hash value={c.signTxId} />],
+          ]} />
           {c.alerts.length > 0 && (
             <div className="mt-5 border-t border-slate-200 pt-4">
               <p className="mb-2 text-xs font-medium text-slate-500">Risk alerts</p>

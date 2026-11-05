@@ -166,9 +166,9 @@ for (const [file, req, text] of [
   await caption(req, text);
   await sleep(2000);
   await page.$eval('#v-file', (el) => el.form.requestSubmit());
-  await page.waitForFunction(() => /Matches the ledger|Does not match/.test(document.body.innerText), { timeout: 15000 });
-  const matches = await page.evaluate(() => document.body.innerText.includes('Matches the ledger'));
-  await caption(req, matches ? '<b>Matches the ledger</b> – this is the certificate that was recorded.' : '<b>Does not match</b> – the change is caught, because the hash is completely different.');
+  await page.waitForFunction(() => /Genuine|Not the original/.test(document.body.innerText), { timeout: 15000 });
+  const matches = await page.evaluate(() => /\bGenuine\b/.test(document.body.innerText));
+  await caption(req, matches ? '<b>✓ Genuine</b> – this is the certificate that was recorded on the ledger.' : '<b>✗ Not the original</b> – the change is caught, because its digital fingerprint (hash) is completely different.');
   await sleep(PAUSE);
 }
 fs.rmSync(dir, { recursive: true, force: true });

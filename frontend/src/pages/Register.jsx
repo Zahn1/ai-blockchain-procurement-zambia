@@ -33,7 +33,7 @@ export default function Register() {
             <div className="space-y-4">
               <CheckCircle2 className="h-8 w-8 text-emerald-600" aria-hidden />
               <h1 className="text-xl font-semibold text-slate-900">{done.companyName} is registered</h1>
-              <p className="text-sm text-slate-700">PACRA confirmed the company and ZRA its tax clearance. On the ledger your company bids
+              <p className="text-sm text-slate-700">PACRA confirmed the company and ZRA its tax clearance. In the permanent record your company bids
                 under the code <span className="font-mono font-medium">{done.supplierRef}</span>, never its name.</p>
               <p className="text-sm text-slate-700">Sign in with {done.email}. At your first sign-in you will set up an authenticator app such as Google or Microsoft Authenticator.</p>
               <ButtonLink to="/">Sign in</ButtonLink>

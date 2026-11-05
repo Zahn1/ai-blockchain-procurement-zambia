@@ -24,7 +24,7 @@ export default function AuditLog() {
 
   return (
     <>
-      <PageHeader title="Audit log" description="The latest 100 actions recorded by the system. Ledger transactions are listed in each procurement's history." />
+      <PageHeader title="Audit log" description="The latest 100 actions recorded by the system. Each procurement's own steps are in its history." />
       {error && <Message tone="error">{error}</Message>}
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-4 border-b border-slate-200 px-5 py-3">

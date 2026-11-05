@@ -51,7 +51,7 @@ describe('officer', () => {
     fireEvent.change(screen.getByLabelText('Tender document'), { target: { files: [new File(['x'], 'desks.pdf')] } });
     submit('Publish tender');
 
-    expect(await screen.findByText('ZPPA/T/9 is on the ledger')).toBeInTheDocument();
+    expect(await screen.findByText('ZPPA/T/9 is published')).toBeInTheDocument();
     const sent = calls.find((c) => c.path === '/tenders' && c.method === 'POST').body;
     expect(sent.get('closesInMinutes')).toBe('120');
     expect(sent.get('estValueKwacha')).toBe('1200.50');
@@ -66,7 +66,7 @@ describe('officer', () => {
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Again' } });
     fireEvent.change(screen.getByLabelText('Tender document'), { target: { files: [new File(['x'], 'a.pdf')] } });
     submit('Publish tender');
-    expect(await screen.findByText(/The ledger refused this tender: tender ZPPA\/T\/1 already exists/)).toBeInTheDocument();
+    expect(await screen.findByText(/The permanent record refused this tender: tender ZPPA\/T\/1 already exists/)).toBeInTheDocument();
   });
 
   test('cannot reach the bid form', async () => {
@@ -98,7 +98,7 @@ describe('bidder', () => {
     fireEvent.click(screen.getByRole('checkbox'));
     submit('Submit sealed bid');
 
-    expect(await screen.findByText('Bid BID-9 is sealed and recorded on the ledger')).toBeInTheDocument();
+    expect(await screen.findByText('Bid BID-9 is sealed and received')).toBeInTheDocument();
     expect(await screen.findByText('Signature valid')).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/bids').body.get('tenderId')).toBe('ZPPA/T/1');
   });

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { kwacha, when } from '../lib/format.js';
-import { BackLink, Button, ButtonLink, Card, Details, Field, Hash, Input, Message, PageHeader, Select, fileInputClass } from '../components/ui.jsx';
+import { BackLink, Button, ButtonLink, Card, Details, Field, Hash, Input, Message, PageHeader, Select, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
 import { tenderLink } from './Tenders.jsx';
 
 const UNITS = { minutes: 1, hours: 60, days: 60 * 24 };
@@ -30,7 +30,7 @@ export default function PublishTender() {
     try {
       setDone(await api('/tenders', { form: data }));
     } catch (err) {
-      setError(err.fromLedger ? `The ledger refused this tender: ${err.message}` : err.message);
+      setError(err.fromLedger ? `The permanent record refused this tender: ${err.message}` : err.message);
     } finally {
       setBusy(false);
     }
@@ -41,14 +41,16 @@ export default function PublishTender() {
       <>
         <BackLink to="/tenders">Tenders</BackLink>
         <PageHeader title="Tender published" description={done.title} />
-        <Message tone="success" title={`${done.reference} is on the ledger`}>Bidders can now submit sealed bids until {when(done.closingTime)}.</Message>
-        <Card title="Ledger record" className="mt-6">
+        <Message tone="success" title={`${done.reference} is published`}>Bidders can now submit sealed bids until {when(done.closingTime)}.</Message>
+        <Card title="Tender details" className="mt-6">
           <Details items={[
             ['Reference', <span className="font-mono">{done.reference}</span>],
             ['Closes', when(done.closingTime)],
             ['Estimated value', kwacha(Math.round(Number(form.estValueKwacha) * 100))],
             ['Document', done.fileName],
-            ['Document hash (SHA-256)', <Hash value={done.docHash} n={24} />],
+          ]} />
+          <TechnicalDetails note="The document's digital fingerprint (SHA-256) and closing time are in the permanent record (blockchain ledger) shared by ZPPA and the Auditor General." items={[
+            ['Document fingerprint (SHA-256)', <Hash value={done.docHash} n={24} />],
             ['IPFS address', <Hash value={done.cid} n={24} />],
             ['Transaction', <Hash value={done.txId} n={24} />],
             ['Block', <span className="font-mono">{done.block}</span>],
@@ -65,7 +67,7 @@ export default function PublishTender() {
   return (
     <>
       <BackLink to="/tenders">Tenders</BackLink>
-      <PageHeader title="Publish tender" description="Once published, the closing time and document hash cannot be changed. Any change would show on the ledger." />
+      <PageHeader title="Publish tender" description="Once published, the document and closing time are locked in a permanent record. Any change would show." />
       <form onSubmit={submit} className="max-w-2xl">
         <Card>
           <div className="space-y-5">
@@ -77,7 +79,7 @@ export default function PublishTender() {
                 <Input id="est" type="number" min="0.01" step="0.01" required inputMode="decimal" value={form.estValueKwacha} onChange={set('estValueKwacha')} />
               </Field>
             </div>
-            <Field label="Title" id="title" hint="Kept off the ledger, in the system's database">
+            <Field label="Title" id="title" hint="Shown to bidders and the public">
               <Input id="title" required maxLength={200} value={form.title} onChange={set('title')} />
             </Field>
             <Field label="Closes in" id="closesIn" hint={minutes >= 1 ? `Closes about ${when(new Date(Date.now() + minutes * 60_000).toISOString())}` : 'Between 1 minute and 90 days'}>
@@ -90,7 +92,7 @@ export default function PublishTender() {
                 </div>
               </div>
             </Field>
-            <Field label="Tender document" id="document" hint="PDF or Word, up to 20 MB. Stored on IPFS; its SHA-256 hash goes on the ledger.">
+            <Field label="Tender document" id="document" hint="PDF or Word, up to 20 MB. Its digital fingerprint is kept in the permanent record.">
               <input id="document" type="file" required onChange={(e) => setFile(e.target.files[0] ?? null)}
                 className={fileInputClass} />
             </Field>
@@ -98,7 +100,7 @@ export default function PublishTender() {
         </Card>
         {error && <div className="mt-4"><Message tone="error">{error}</Message></div>}
         <div className="mt-6 flex gap-3">
-          <Button type="submit" busy={busy}>{busy ? 'Recording on the ledger…' : 'Publish tender'}</Button>
+          <Button type="submit" busy={busy}>{busy ? 'Publishing…' : 'Publish tender'}</Button>
           <Link to="/tenders" className="inline-flex min-h-9 items-center px-2 text-sm font-medium text-slate-600 hover:text-slate-900">Cancel</Link>
         </div>
       </form>

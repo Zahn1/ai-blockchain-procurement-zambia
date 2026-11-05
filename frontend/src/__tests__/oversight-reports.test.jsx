@@ -26,7 +26,7 @@ describe('risk alerts', () => {
     expect(await screen.findByRole('tab', { name: /To review 1/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByText('Only 1 bidder.').length).toBeGreaterThan(0);
     expect(screen.getByText('Unusual pattern')).toBeInTheDocument();
-    expect(screen.getByText('This explanation matches the hash recorded on the ledger.')).toBeInTheDocument();
+    expect(screen.getByText('✓ This explanation is the original one recorded with the alert.')).toBeInTheDocument();
     expect(screen.queryByText('Price far below the estimate.')).not.toBeInTheDocument();
   });
 
@@ -44,12 +44,12 @@ describe('risk alerts', () => {
     serve(REGULATOR, { 'GET /oversight/alerts': [200, ALERTS], 'POST /oversight/alerts/decide': [201, { alertId: 'A1', decision: 'MONITOR', recordHash: 'cd'.repeat(32), txId: 'tx9' }] });
     at('/oversight');
     fireEvent.click(await screen.findByDisplayValue('MONITOR'));
-    const record = screen.getByRole('button', { name: 'Record decision on the ledger' });
+    const record = screen.getByRole('button', { name: 'Record decision' });
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Too short' } });
     expect(record).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Single bidder in a remote market; prices checked.' } });
-    submit('Record decision on the ledger');
-    expect(await screen.findByText(/Decision recorded on the ledger/)).toBeInTheDocument();
+    submit('Record decision');
+    expect(await screen.findByText(/Decision recorded. It is now part of the permanent record/)).toBeInTheDocument();
     expect(JSON.parse(calls.find((c) => c.path === '/oversight/alerts/decide').body))
       .toEqual({ alertId: 'A1', subjectId: 'ZPPA/T/A1', decision: 'MONITOR', reason: 'Single bidder in a remote market; prices checked.' });
   });

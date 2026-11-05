@@ -31,7 +31,7 @@ describe('public portal, signed out', () => {
     expect(screen.getByLabelText('Milestone')).toHaveValue('MS-1');
     fireEvent.change(screen.getByLabelText('File'), { target: { files: [new File(['edited'], 'cert.txt')] } });
     submit('Check');
-    expect(await screen.findByText('Does not match')).toBeInTheDocument();
+    expect(await screen.findByText('Not the original')).toBeInTheDocument();
     expect(screen.getByText(/It may have been altered/)).toBeInTheDocument();
     const sent = calls.find((c) => c.path === '/public/verify').body;
     expect([sent.get('kind'), sent.get('awardId'), sent.get('milestoneId')]).toEqual(['certificate', 'AWD-1', 'MS-1']);

@@ -55,14 +55,14 @@ describe('committee member', () => {
     serve(MEMBER, { [EV_PATH]: [200, evaluation()], 'POST /evaluation/approve': [200, { txId: 'tx9', block: 120 }] });
     at(`/evaluation/tender?ref=${encodeURIComponent(REF)}`);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve opening' }));
-    expect(await screen.findByText('Your approval is on the ledger in block 120.')).toBeInTheDocument();
+    expect(await screen.findByText('Your approval is recorded.')).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/evaluation/approve').body).toBe(JSON.stringify({ reference: REF }));
   });
 
   test('cannot open bids before the quorum, and sees the integrity result after opening', async () => {
     serve(MEMBER, { [EV_PATH]: [200, evaluation({ approvals: 1 })] });
     at(`/evaluation/tender?ref=${encodeURIComponent(REF)}`);
-    expect(await screen.findByText('1 of 2 on the ledger')).toBeInTheDocument();
+    expect(await screen.findByText('1 of 2 members')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Open 2 bids/ })).not.toBeInTheDocument();
     cleanup();
 
@@ -102,7 +102,7 @@ describe('committee member', () => {
     serve(MEMBER, { [EV_PATH]: [200, evaluation({ approvals: 2, opened: true, scored: true,
       recommendation: { bidId: 'B1', recommendedBidId: 'B1', justification: null, reportHash: 'cd'.repeat(32), createdAt: past } })] });
     at(`/evaluation/tender?ref=${encodeURIComponent(REF)}`);
-    expect(await screen.findByText('Evaluation report hash')).toBeInTheDocument();
+    expect(await screen.findByText('Evaluation report fingerprint')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Record recommendation' })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Review' })[0]);
     expect(screen.getByRole('button', { name: 'Save my score' })).toBeDisabled();

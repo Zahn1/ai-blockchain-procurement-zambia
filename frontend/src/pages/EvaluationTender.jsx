@@ -6,7 +6,7 @@ import { Download, LockOpen, PenLine } from 'lucide-react';
 import { api, download } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { kwacha, when } from '../lib/format.js';
-import { BackLink, Badge, Button, Card, Details, Field, Hash, Input, Message, PageHeader, Select, Spinner, Steps, Table, Textarea } from '../components/ui.jsx';
+import { BackLink, Badge, Button, Card, Details, Field, Hash, Input, Message, PageHeader, Select, Spinner, Steps, Table, Textarea, TechnicalDetails } from '../components/ui.jsx';
 import { tenderLink } from './Tenders.jsx';
 
 const MIN_JUSTIFICATION = 50; // as the back end requires
@@ -20,7 +20,7 @@ function useAction(reload) {
     setBusy(true);
     setError('');
     setDone(null);
-    try { setDone(await fn()); await reload(); } catch (err) { setError(err.fromLedger ? `The ledger refused this: ${err.message}` : err.message); } finally { setBusy(false); }
+    try { setDone(await fn()); await reload(); } catch (err) { setError(err.fromLedger ? `Refused: ${err.message}` : err.message); } finally { setBusy(false); }
   };
   return [run, busy, error, done];
 }
@@ -95,7 +95,7 @@ function Committee({ ev, reload }) {
   const toggle = (id) => { const next = new Set(chosen); next.has(id) ? next.delete(id) : next.add(id); setChosen(next); };
 
   return (
-    <Card title="Committee" description={`Opening needs ${ev.quorum} approvals, each signed on the ledger with the member's own identity.`}>
+    <Card title="Committee" description={`The bids can only be opened once ${ev.quorum} members have approved. Each approval is signed in the member's own name.`}>
       <div className="space-y-4">
         {ev.committee.length ? (
           <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
@@ -111,7 +111,7 @@ function Committee({ ev, reload }) {
 
         {mine && !mine.approvedAt && (ev.closed
           ? <Button busy={busy} onClick={() => run(() => api('/evaluation/approve', { body: { reference: ev.reference } }))}><PenLine className="h-4 w-4" aria-hidden /> Approve opening</Button>
-          : <p className="text-sm text-slate-600">You can approve opening after the tender closes on {when(ev.closingTime)}. Before then the ledger refuses it.</p>)}
+          : <p className="text-sm text-slate-600">You can approve opening after the tender closes on {when(ev.closingTime)}. Not before.</p>)}
 
         {canAppoint && candidates && (
           <fieldset className="space-y-2 border-t border-slate-200 pt-4">
@@ -130,7 +130,7 @@ function Committee({ ev, reload }) {
           </fieldset>
         )}
         {error && <Message tone="error">{error}</Message>}
-        {done?.txId && <Message tone="success">Your approval is on the ledger in block {done.block}.</Message>}
+        {done?.txId && <Message tone="success">Your approval is recorded.</Message>}
         {ev.opening?.mode === 'SHAMIR' && <KeyShare ev={ev} reload={reload} />}
       </div>
     </Card>
@@ -184,7 +184,7 @@ function Bids({ ev, reload }) {
   const sharesShort = ev.opening?.mode === 'SHAMIR' && ev.opening.provided < ev.opening.threshold;
   const canOpen = ev.openingApproved && unopened > 0 && !sharesShort && (member || user.role === 'OFFICER');
   const bid = ev.bids.find((b) => b.bidId === selected);
-  const integrity = { MATCH: ['Opened, hash matches', 'success'], MISMATCH: ['Failed integrity check', 'danger'] };
+  const integrity = { MATCH: ['Opened, untouched', 'success'], MISMATCH: ['Failed integrity check', 'danger'] };
 
   return (
     <>
@@ -197,7 +197,7 @@ function Bids({ ev, reload }) {
           <div className="border-b border-slate-200 p-4">
             {error && <Message tone="error">{error}</Message>}
             {done?.results && <Message tone={done.results.some((r) => r.integrity !== 'MATCH') ? 'warning' : 'success'} title="Bids opened">
-              {done.results.map((r) => <div key={r.bidId}>{r.bidId}: {r.integrity === 'MATCH' ? 'matches its ledger hash; opening recorded on the ledger' : r.reason}</div>)}
+              {done.results.map((r) => <div key={r.bidId}>{r.bidId}: {r.integrity === 'MATCH' ? 'opened, and it is exactly as submitted' : r.reason}</div>)}
             </Message>}
           </div>
         )}
@@ -251,10 +251,10 @@ function Recommendation({ ev, reload }) {
           ['Recommended bid', <span className="font-mono">{rec.bidId}</span>],
           ['Top-ranked bid', <span className="font-mono">{rec.recommendedBidId}</span>],
           ['Decided', when(rec.createdAt)],
-          ['Evaluation report hash', <Hash value={rec.reportHash} n={14} />],
           rec.justification && ['Justification for departing from the ranking', rec.justification],
         ]} />
-        <p className="mt-4 text-sm text-slate-600">The report hash goes on the ledger with the award, so the evaluation cannot be changed afterwards.</p>
+        <p className="mt-4 text-sm text-slate-600">The evaluation report is locked with the award, so it cannot be changed afterwards.</p>
+        <TechnicalDetails items={[['Evaluation report fingerprint', <Hash value={rec.reportHash} n={14} />]]} />
       </Card>
     );
   }
@@ -302,10 +302,10 @@ export default function EvaluationTender() {
     <>
       <BackLink to="/evaluation">Evaluation</BackLink>
       <PageHeader meta={<span className="font-mono normal-case tracking-normal">{ev.reference}</span>} title={ev.title}
-        description={<>Closed {when(ev.closingTime)} · <Link to={tenderLink(ev.reference)} className="font-medium text-brand-700 hover:underline">Ledger record</Link></>} />
+        description={<>Closed {when(ev.closingTime)} · <Link to={tenderLink(ev.reference)} className="font-medium text-brand-700 hover:underline">Tender record</Link></>} />
       <Steps steps={[
         ['Committee appointed', ev.committee.length >= ev.quorum, ev.committee.length ? `${ev.committee.length} members` : null],
-        ['Opening approved', ev.openingApproved, `${approvals} of ${ev.quorum} on the ledger${ev.opening?.mode === 'SHAMIR' && !ev.bids.every((b) => b.integrity) ? ` · ${ev.opening.provided} of ${ev.opening.threshold} key shares` : ''}`],
+        ['Opening approved', ev.openingApproved, `${approvals} of ${ev.quorum} members${ev.opening?.mode === 'SHAMIR' && !ev.bids.every((b) => b.integrity) ? ` · ${ev.opening.provided} of ${ev.opening.threshold} key shares` : ''}`],
         ['Bids opened', ev.bids.length > 0 && ev.bids.every((b) => b.integrity), `${ev.bids.filter((b) => b.integrity).length} of ${ev.bids.length}`],
         ['Scored', scored, null],
         ['Recommended', !!ev.recommendation, ev.recommendation ? ev.recommendation.bidId : null],

@@ -41,7 +41,7 @@ function Decide({ alert, onDone }) {
       setDecision('');
       setReason('');
       await onDone(r);
-    } catch (err) { setError(err.fromLedger ? `The ledger refused this: ${err.message}` : err.message); } finally { setBusy(false); }
+    } catch (err) { setError(err.fromLedger ? `Refused: ${err.message}` : err.message); } finally { setBusy(false); }
   }
 
   return (
@@ -60,11 +60,11 @@ function Decide({ alert, onDone }) {
           ))}
         </div>
       </fieldset>
-      <Field label="Reason" id="reason" hint={`${reason.trim().length} of at least ${MIN_REASON} characters. Its hash is recorded on the ledger with your decision.`}>
+      <Field label="Reason" id="reason" hint={`${reason.trim().length} of at least ${MIN_REASON} characters. It is kept with your decision and cannot be changed later.`}>
         <Textarea id="reason" rows={3} required minLength={MIN_REASON} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
       {error && <Message tone="error">{error}</Message>}
-      <Button type="submit" busy={busy} disabled={!decision || reason.trim().length < MIN_REASON}>Record decision on the ledger</Button>
+      <Button type="submit" busy={busy} disabled={!decision || reason.trim().length < MIN_REASON}>Record decision</Button>
     </form>
   );
 }
@@ -112,7 +112,7 @@ function AlertDetail({ alert, reload, keep }) {
           ) : <p className="text-sm text-slate-500">No explanation is stored for this alert.</p>}
           {alert.explanation && (
             <p className={`mt-3 text-xs ${alert.explanation.matchesLedger ? 'text-slate-500' : 'font-medium text-red-700'}`}>
-              {alert.explanation.matchesLedger ? 'This explanation matches the hash recorded on the ledger.' : 'Warning: this explanation does not match the hash on the ledger.'}
+              {alert.explanation.matchesLedger ? '✓ This explanation is the original one recorded with the alert.' : 'Warning: this explanation has been changed since the alert was recorded.'}
             </p>
           )}
         </div>
@@ -125,14 +125,14 @@ function AlertDetail({ alert, reload, keep }) {
                 <li key={d.txId} className="space-y-1 px-4 py-3 text-sm">
                   <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{DECISION[d.decision]?.[0] ?? d.decision} · {d.by}</span><span className="text-xs text-slate-500">{when(d.at)}</span></p>
                   <p className="text-slate-700">{d.reason}</p>
-                  <p className="flex items-center gap-2 text-xs text-slate-500">Record hash <Hash value={d.recordHash} n={10} /></p>
+                  <p className="flex items-center gap-2 text-xs text-slate-500">Fingerprint <Hash value={d.recordHash} n={10} /></p>
                 </li>
               ))}
             </ul>
           </div>
         )}
 
-        {done && <Message tone="success">Decision recorded on the ledger. Record hash {done.recordHash.slice(0, 16)}…</Message>}
+        {done && <Message tone="success">Decision recorded. It is now part of the permanent record.</Message>}
         <Decide key={alert.status} alert={alert} onDone={async (r) => { setDone(r); keep(); await reload(); }} />
       </div>
     </Card>

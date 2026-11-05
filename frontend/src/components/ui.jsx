@@ -1,7 +1,7 @@
 // Shared building blocks, so every screen looks and behaves the same (see DESIGN.md).
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Check, CheckCircle2, ChevronLeft, Copy, Info, Loader2, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, Info, Loader2, XCircle } from 'lucide-react';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 
@@ -216,6 +216,35 @@ export function Details({ items }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The ledger's own evidence (fingerprints, transaction and block numbers), folded away for auditors and the curious. */
+export function TechnicalDetails({ items, note, className }) {
+  return (
+    <details className={cx('group mt-4 rounded-md border border-slate-200 bg-slate-50', className)}>
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900">
+        <ChevronRight className="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-90" aria-hidden /> Technical details (for auditors)
+      </summary>
+      <div className="space-y-3 border-t border-slate-200 px-3 py-3">
+        {note && <p className="text-xs text-slate-600">{note}</p>}
+        <Details items={items} />
+      </div>
+    </details>
+  );
+}
+
+/** The one thing this person should do now, at the top of their dashboard. */
+export function NextStep({ title, children, to, action }) {
+  return (
+    <section aria-labelledby="next-step" className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-brand-100 bg-brand-50 px-5 py-4">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">What to do next</p>
+        <h2 id="next-step" className="mt-1 text-base font-semibold text-slate-900">{title}</h2>
+        {children && <p className="mt-0.5 text-sm text-slate-700">{children}</p>}
+      </div>
+      {to && <ButtonLink to={to}>{action}</ButtonLink>}
+    </section>
   );
 }
 

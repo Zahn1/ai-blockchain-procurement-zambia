@@ -28,7 +28,7 @@ export default function Evaluation() {
   return (
     <>
       <PageHeader title="Evaluation" description={member
-        ? 'Tenders you are appointed to evaluate. Bids open only after the closing time and the committee\'s approvals on the ledger.'
+        ? 'Tenders you are appointed to evaluate. Bids can only be opened after the closing time, once enough committee members approve.'
         : 'Appoint each tender\'s evaluation committee and follow its progress from opening to recommendation.'} />
       {error && <Message tone="error">{error}</Message>}
       <Card padded={false}>

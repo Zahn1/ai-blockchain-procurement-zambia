@@ -1,7 +1,7 @@
 # Front-end screenshots
 
-Taken 25 October 2026 at 09:42 from the running system,
-showing procurement `ZPPA/MOH/2026/ST-MVMDI2ZT` (award `AWD-D077DB`). Desktop at 1440 × 900; phone at 390 × 844.
+Taken 5 November 2026 at 09:16 from the running system,
+showing procurement `ZPPA/MOH/2026/ST-MW36BGLG` (award `AWD-640AE9`). Desktop at 1440 × 900; phone at 390 × 844.
 Regenerate with `node backend/system-test/screenshots.mjs`.
 
 | File | Shows |

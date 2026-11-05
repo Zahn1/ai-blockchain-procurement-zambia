@@ -7,8 +7,8 @@ import { Button, Card, Message, PageHeader } from '../components/ui.jsx';
 
 // As REPORT_ROLES in the back end
 const REPORTS = [
-  ['procurement', 'Procurement report', 'Every tender with its buyer, dates, estimate, number of bids, ledger status, winner and contract value.', ['OFFICER', 'REGULATOR']],
-  ['payments', 'Payment report', 'Every milestone payment made through IFMIS, with its reference and the ledger transaction.', ['OFFICER', 'REGULATOR']],
+  ['procurement', 'Procurement report', 'Every tender with its buyer, dates, estimate, number of bids, status, winner and contract value.', ['OFFICER', 'REGULATOR']],
+  ['payments', 'Payment report', 'Every milestone payment made through IFMIS, with its IFMIS reference.', ['OFFICER', 'REGULATOR']],
   ['alerts', 'Risk alert report', 'Every AI risk alert with its score and status, and the latest regulator decision with its reason.', ['REGULATOR']],
 ];
 
@@ -25,7 +25,7 @@ export default function Reports() {
 
   return (
     <>
-      <PageHeader title="Reports" description="Built from the ledger and the system's records when you download them. Each download is written to the audit log." />
+      <PageHeader title="Reports" description="Built from the latest records when you download them. Each download is written to the audit log." />
       {error && <div className="mb-4"><Message tone="error">{error}</Message></div>}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {REPORTS.filter(([, , , roles]) => roles.includes(user.role)).map(([kind, title, text]) => (

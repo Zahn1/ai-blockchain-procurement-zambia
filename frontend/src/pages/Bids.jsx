@@ -24,7 +24,7 @@ export default function Bids() {
 
   return (
     <>
-      <PageHeader title="My bids" description={`${user.companyName} bids under the ledger code ${user.supplierRef}; your company name is never written to the ledger.`} />
+      <PageHeader title="My bids" description={`${user.companyName} bids under the code ${user.supplierRef}, so your bids stay anonymous until the award.`} />
       {error && <Message tone="error">{error}</Message>}
       <div className="space-y-6">
         <Card title="Open tenders" description="Bids are encrypted on submission and cannot be opened before the closing time." padded={false}>
@@ -46,7 +46,7 @@ export default function Bids() {
               { key: 'bidId', label: 'Bid', mono: true },
               { key: 'title', label: 'Tender', wide: true, render: (b) => <Link to={tenderLink(b.tenderRef)} className="hover:underline">{b.title}<br /><span className="font-mono text-xs text-slate-500">{b.tenderRef}</span></Link> },
               { key: 'submittedAt', label: 'Submitted', nowrap: true, render: (b) => when(b.submittedAt) },
-              { key: 'cipherHash', label: 'Encrypted file hash', render: (b) => <Hash value={b.cipherHash} /> },
+              { key: 'cipherHash', label: 'Fingerprint', render: (b) => <Hash value={b.cipherHash} /> },
               { key: 'outcome', label: 'Status', render: (b) => <Badge tone={OUTCOME[b.outcome]}>{b.outcome}</Badge> },
             ]} />
           )}
