@@ -1,0 +1,181 @@
+// Guided demo of the main front end: a visible Chrome window that walks through all ten functional requirements
+// (3.5.1–3.5.10) with a caption bar. Part 1 types a failed log-in and a refused registration; part 2 runs a fresh
+// procurement through the ledger (system-test/run.mjs, about 3 minutes); part 3 shows that procurement on every
+// role's screens and checks its completion certificate on the public portal.
+// Needs the whole stack running, Google Chrome, and the demo accounts in backend/data/live (git-ignored).
+// Run from backend/: node system-test/demo-tour.mjs        PAUSE=10 for slower captions (seconds per screen)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+import { generate } from 'otplib';
+
+const API = process.env.API_URL ?? 'http://localhost:3000';
+const APP = process.env.APP_URL ?? 'http://localhost:5173';
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const PAUSE = Number(process.env.PAUSE ?? 7) * 1000;
+const live = new URL('../data/live/', import.meta.url);
+const accounts = JSON.parse(fs.readFileSync(new URL('accounts.json', live)));
+const secretsFile = new URL('secrets.json', live);
+const secrets = fs.existsSync(secretsFile) ? JSON.parse(fs.readFileSync(secretsFile)) : {};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function signIn(email) {
+  const post = async (p, body) => (await fetch(API + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const l = await post('/api/auth/login', { email, password: accounts[email] });
+  const s = l.token ? l : await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[email] }) });
+  if (!s.token) throw new Error(`${email}: could not sign in`);
+  return s.token;
+}
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: false, defaultViewport: null,
+  args: ['--window-size=1440,920', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+const [page] = await browser.pages();
+
+async function caption(req, text) {
+  await page.evaluate((req, text) => {
+    let bar = document.getElementById('demo-caption');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'demo-caption';
+      bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#0f1f4d;color:#fff;padding:14px 24px;'
+        + 'font:16px/1.45 system-ui,sans-serif;box-shadow:0 -4px 16px rgba(0,0,0,.25)';
+      document.body.appendChild(bar);
+    }
+    bar.innerHTML = `<b style="background:#f5b301;color:#0f1f4d;padding:2px 8px;border-radius:4px;margin-right:10px">${req}</b>${text}`;
+  }, req, text);
+  console.log(`${req}  ${text.replace(/<[^>]+>/g, '')}`);
+}
+
+async function open(token, route) {
+  await page.goto(APP + '/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate((t) => (t ? sessionStorage.setItem('procurement.token', t) : sessionStorage.removeItem('procurement.token')), token);
+  await page.goto(APP + route, { waitUntil: 'networkidle0', timeout: 30000 });
+  await page.waitForSelector('h1, h2', { timeout: 10000 });
+  await sleep(500);
+}
+
+async function scrollThrough() {
+  const height = await page.evaluate(() => document.body.scrollHeight - innerHeight);
+  for (let y = 0; y < height; y += 300) { await page.evaluate((y) => scrollTo({ top: y, behavior: 'smooth' }), y); await sleep(900); }
+  await sleep(PAUSE / 2);
+}
+
+async function show(token, route, req, text, { scroll = false } = {}) {
+  await open(token, route);
+  await caption(req, text);
+  await sleep(PAUSE);
+  if (scroll) await scrollThrough();
+}
+
+async function typeInto(selector, text) {
+  await page.click(selector, { clickCount: 3 });
+  await page.type(selector, text, { delay: 60 });
+}
+
+// ---- Part 1: typed live -----------------------------------------------------------------------------------------
+await open(null, '/');
+await caption('3.5.1', 'Logging in. First, the right email with a <b>wrong password</b>…');
+await typeInto('input[type=email]', 'officer@moh.test');
+await typeInto('input[type=password]', 'not-the-password');
+await page.keyboard.press('Enter');
+await sleep(1500);
+await caption('3.5.1', 'Refused: <b>"Email or password is incorrect."</b> Every attempt is written to the audit log.');
+await sleep(PAUSE);
+
+await open(null, '/register');
+await caption('3.5.2', 'Registration. Echo Medical Supplies is registered at PACRA, but its <b>ZRA tax clearance has expired</b>…');
+await typeInto('#r-pacra', '120260000105');
+await typeInto('#r-tpin', '1000000105');
+await typeInto('#r-name', 'Echo Demo');
+await typeInto('#r-email', `echo.demo.${Date.now()}@echo.test`);
+const testPassword = `Demo-${Math.random().toString(36).slice(2)}-pw`;
+await typeInto('#r-password', testPassword);
+await typeInto('#r-confirm', testPassword);
+await page.$eval('#r-pacra', (el) => el.form.requestSubmit());
+await sleep(2500);
+await page.evaluate(() => document.querySelector('[role=alert], .text-red-700, .border-red-600')?.scrollIntoView({ block: 'center' }));
+await caption('3.5.2', 'Refused after checking the PACRA and ZRA stand-ins: <b>the tax clearance has expired</b>. No account is created.');
+await sleep(PAUSE);
+
+// ---- Part 2: a fresh procurement through the ledger --------------------------------------------------------------
+const officer = await signIn('officer@moh.test');
+await open(officer, '/');
+await caption('LIVE', 'Now running a <b>fresh procurement through the ledger</b>: publish, sealed bids, wait for closing, open, award, pay…');
+const latest = { line: '' };
+await new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [fileURLToPath(new URL('run.mjs', import.meta.url))], { cwd: fileURLToPath(new URL('..', import.meta.url)) });
+  let buffer = '';
+  child.stdout.on('data', (d) => {
+    buffer += d;
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const line of lines.filter(Boolean)) {
+      process.stdout.write(`   ${line}\n`);
+      latest.line = line;
+      const m = line.match(/^(PASS|FAIL)\s+(\S+)\s+(.*?)(?: — .*)?(?: \(\d+ ms\))?$/);
+      if (m) caption(m[2], `${m[1] === 'PASS' ? '✔' : '✘'} ${m[3]}`).catch(() => {});
+      else if (line.startsWith('…')) caption('LIVE', `${line.slice(2)} – bids cannot be opened before the closing time.`).catch(() => {});
+    }
+  });
+  child.stderr.on('data', (d) => process.stderr.write(d));
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`run.mjs exited with ${code}`))));
+});
+await caption('LIVE', `<b>${latest.line}</b>`);
+await sleep(PAUSE);
+
+// ---- Part 3: that procurement on every role's screens -------------------------------------------------------------
+const [contract] = await (await fetch(`${API}/api/contracts`, { headers: { authorization: `Bearer ${officer}` } })).json();
+const { awardId, tenderRef } = contract;
+const ref = encodeURIComponent(tenderRef);
+const tok = {
+  officer, bidder: await signIn('grace@alpha.test'), member: await signIn('member1@moh.test'),
+  inspector: await signIn('inspector@moh.test'), regulator: await signIn('regulator@zppa.test'), admin: await signIn('admin@zppa.test'),
+};
+
+await show(tok.officer, '/tenders', '3.5.3', `The officer's tender register. <b>${tenderRef}</b> was just published; its document hash is on the ledger.`);
+await show(tok.officer, `/tender?id=${ref}`, '3.5.3 · 3.5.4', 'The tender record: ledger fields, closing time and the <b>sealed bids</b> – only their hashes are on the ledger.', { scroll: true });
+await show(tok.bidder, '/bids', '3.5.4', 'Alpha\'s view: <b>its own bids and signed receipts</b>. It cannot see any other supplier\'s bid.');
+await show(tok.member, `/evaluation/tender?ref=${ref}`, '3.5.5', 'A committee member: <b>2 approvals signed on the ledger</b>, bids opened and checked against their hashes, then scored.', { scroll: true });
+await show(tok.officer, `/evaluation/tender?ref=${ref}`, '3.5.5', 'The officer sees the <b>70/30 ranking</b> and the recommendation. Choosing a lower-ranked bid needs a written reason.', { scroll: true });
+await show(tok.inspector, `/contracts/detail?id=${awardId}`, '3.5.6', 'The inspector\'s contract page: <b>milestones, amounts and completion certificates</b> on the smart contract.', { scroll: true });
+await show(tok.officer, `/contracts/detail?id=${awardId}`, '3.5.6 · 3.5.7', 'Payments: <b>held while the AI alert was open</b>, then paid through IFMIS – the IFMIS reference is on the ledger.', { scroll: true });
+await show(tok.regulator, '/oversight', '3.5.7', 'Risk alerts: the AI\'s <b>score and its reason in plain English</b> (SHAP). 70 or more raises an alert.', { scroll: true });
+await show(tok.regulator, `/oversight/history?ref=${awardId}`, '3.5.8', 'The regulator\'s decision is signed on the ledger, and the <b>full history from publication to payment</b> is read back from it.', { scroll: true });
+
+const search = tenderRef.split('/').at(-1);
+await show(null, `/public?q=${search}`, '3.5.9', 'The public portal, <b>without logging in</b>: the tender, contract and payment are all visible.', { scroll: true });
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-tour-'));
+const genuine = path.join(dir, 'certificate-MS-1.txt');
+const altered = path.join(dir, 'certificate-MS-1-altered.txt');
+fs.writeFileSync(genuine, `Completion certificate ${awardId} MS-1: 60 beds delivered. Signed, inspector.\n`);
+fs.writeFileSync(altered, `Completion certificate ${awardId} MS-1: 58 beds delivered. Signed, inspector.\n`);
+for (const [file, req, text] of [
+  [genuine, '3.5.9', 'Checking the <b>genuine</b> completion certificate against its hash on the ledger…'],
+  [altered, '3.5.9', 'Now a copy where <b>"60 beds" was changed to "58"</b>…'],
+]) {
+  await open(null, '/public?tab=verify');
+  await page.click('input[value=certificate]');
+  await typeInto('#v-award', awardId);
+  await typeInto('#v-ms', 'MS-1');
+  await (await page.$('#v-file')).uploadFile(file);
+  await caption(req, text);
+  await sleep(2000);
+  await page.$eval('#v-file', (el) => el.form.requestSubmit());
+  await page.waitForFunction(() => /Matches the ledger|Does not match/.test(document.body.innerText), { timeout: 15000 });
+  const matches = await page.evaluate(() => document.body.innerText.includes('Matches the ledger'));
+  await caption(req, matches ? '<b>Matches the ledger</b> – this is the certificate that was recorded.' : '<b>Does not match</b> – the change is caught, because the hash is completely different.');
+  await sleep(PAUSE);
+}
+fs.rmSync(dir, { recursive: true, force: true });
+
+await show(tok.regulator, '/reports', '3.5.10', '<b>Reports</b> in PDF and spreadsheet formats, built at that moment from the ledger and the database.');
+await show(tok.admin, '/admin/users', '3.5.1', 'The administrator manages <b>users and roles</b>; each role sees only its own pages.');
+await show(tok.admin, '/admin/audit', '3.5.1', 'The <b>audit log</b>: every log-in, refusal and action, including this demo.');
+await open(null, '/');
+await caption('DONE', 'All ten functional requirements shown on the running system. This window closes in 30 seconds.');
+await sleep(30000);
+await browser.close();
