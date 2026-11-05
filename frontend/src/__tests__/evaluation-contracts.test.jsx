@@ -169,7 +169,7 @@ describe('inspector', () => {
   test('cannot reach the evaluation', async () => {
     serve(INSPECTOR, { 'GET /dashboard': [200, { figures: {} }], 'GET /contracts': [200, []] });
     at(`/evaluation/tender?ref=${encodeURIComponent(REF)}`);
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'There is no page here for you' })).toBeInTheDocument();
   });
 });
 

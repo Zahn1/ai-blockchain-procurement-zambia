@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth.jsx';
 import Layout from './components/Layout.jsx';
 import { Spinner } from './components/ui.jsx';
@@ -22,6 +22,8 @@ import AuditLog from './pages/AuditLog.jsx';
 import PublicPortal from './pages/PublicPortal.jsx';
 import Register from './pages/Register.jsx';
 import PublicShell from './components/PublicShell.jsx';
+import NotFound from './pages/NotFound.jsx';
+import { PrivacyNotice, TermsOfUse } from './pages/Policies.jsx';
 import { NAV } from './nav.js';
 
 // The page for each sidebar section
@@ -36,6 +38,8 @@ export default function App() {
     <Routes>
       {/* Open to everyone (3.5.2 registration, 3.5.9 public portal) */}
       <Route path="/register" element={<Register />} />
+      <Route path="/privacy" element={<PrivacyNotice />} />
+      <Route path="/terms" element={<TermsOfUse />} />
       {!user && <Route path="/public" element={<PublicShell width="max-w-7xl"><div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"><PublicPortal /></div></PublicShell>} />}
       {!user ? (
         <Route path="*" element={<SignIn />} />
@@ -51,7 +55,7 @@ export default function App() {
           {user.role === 'SUPPLIER' && <Route path="/bids/new" element={<SubmitBid />} />}
           {['OFFICER', 'COMMITTEE'].includes(user.role) && <Route path="/evaluation/tender" element={<EvaluationTender />} />}
           {['OFFICER', 'INSPECTOR'].includes(user.role) && <Route path="/contracts/detail" element={<ContractDetail />} />}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       )}
     </Routes>

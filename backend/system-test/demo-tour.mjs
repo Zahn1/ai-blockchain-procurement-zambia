@@ -94,6 +94,7 @@ await typeInto('#r-email', `echo.demo.${Date.now()}@echo.test`);
 const testPassword = `Demo-${Math.random().toString(36).slice(2)}-pw`;
 await typeInto('#r-password', testPassword);
 await typeInto('#r-confirm', testPassword);
+await page.click('#r-accept');
 await page.$eval('#r-pacra', (el) => el.form.requestSubmit());
 await sleep(2500);
 await page.evaluate(() => document.querySelector('[role=alert], .text-red-700, .border-red-600')?.scrollIntoView({ block: 'center' }));

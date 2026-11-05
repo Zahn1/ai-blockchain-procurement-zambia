@@ -39,6 +39,9 @@ test.each([
   ['users', ADMIN, '/admin/users', { 'GET /admin/users': [200, [{ id: 'u1', name: 'Mwila Banda', email: 'o@x.test', role: 'OFFICER', status: 'ACTIVE', totpEnabled: true }]], 'GET /admin/entities': [200, []] }, 'Users'],
   ['public portal', null, '/public', { 'GET /public/search?q=': [200, { tenders: [], contracts: [], payments: [] }] }, 'Public procurement records'],
   ['registration', null, '/register', {}, 'Register as a bidder'],
+  ['privacy notice', null, '/privacy', {}, 'Privacy notice'],
+  ['terms of use', null, '/terms', {}, 'Terms of use'],
+  ['page not found', BIDDER, '/no-such-page', {}, 'There is no page here for you'],
 ])('%s', async (_name, user, path, routes, heading) => {
   serve(user, routes);
   at(path);

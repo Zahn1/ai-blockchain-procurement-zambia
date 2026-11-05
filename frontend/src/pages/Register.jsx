@@ -69,6 +69,12 @@ export default function Register() {
                   </Field>
                 </div>
               </Card>
+              <label className="flex items-start gap-3 text-sm text-slate-700">
+                <input id="r-accept" type="checkbox" required className="mt-0.5 h-4 w-4 accent-brand-700" />
+                <span>I have read the <a href="/privacy" target="_blank" rel="noopener" className="font-medium text-brand-700 hover:underline">privacy notice</a> and
+                  agree to the <a href="/terms" target="_blank" rel="noopener" className="font-medium text-brand-700 hover:underline">terms of use</a>, and the
+                  company details I give are true.</span>
+              </label>
               {error && (
                 <Message tone="error" title={error.problems ? 'Your company could not be verified' : error.message}>
                   {error.problems && <ul className="list-disc space-y-1 pl-5">{error.problems.map((p) => <li key={p}>{p}</li>)}</ul>}

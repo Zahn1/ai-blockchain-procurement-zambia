@@ -45,6 +45,10 @@ export const config = {
   demoMode: process.env.DEMO_MODE === 'on',
   // Second sign-in step (3.5.1): the authenticator code. On unless TWO_FACTOR=off.
   twoFactor: process.env.TWO_FACTOR !== 'off',
+  // Requests allowed per address (protection.js): sign-in steps per 15 minutes, registrations per hour.
+  // Unlimited under Jest, where every test signs in from the same address; protection.test.js sets its own.
+  limits: process.env.NODE_ENV === 'test' ? { signIn: Infinity, register: Infinity }
+    : { signIn: Number(process.env.SIGN_IN_LIMIT ?? 60), register: Number(process.env.REGISTER_LIMIT ?? 20) },
 };
 
 // Which enrolled user the back end acts as for each action. Each certificate carries its role (see registerEnroll.sh).

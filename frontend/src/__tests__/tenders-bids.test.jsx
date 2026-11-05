@@ -72,7 +72,7 @@ describe('officer', () => {
   test('cannot reach the bid form', async () => {
     serve(OFFICER, { 'GET /dashboard': [200, { figures: {} }], 'GET /tenders': [200, []] });
     at('/bids/new');
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'There is no page here for you' })).toBeInTheDocument();
   });
 });
 

@@ -18,6 +18,7 @@ import { publicRoutes, publicCid } from './public-routes.js';
 import { reportRoutes } from './reports.js';
 import { dashboardRoutes } from './dashboard-routes.js';
 import { demoRoutes } from './demo-routes.js';
+import { securityHeaders, rateLimit } from './protection.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
@@ -28,9 +29,15 @@ const noRisk = { assess: async () => null };
 
 export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, registries, ifmis, notifier = silent, risk = noRisk,
   committeeIdentities = defaultCommittee, inspectorIdentities = defaultInspectors, regulatorIdentities = defaultRegulators,
-  shamirOpening = config.shamirOpening, demoMode = config.demoMode }) {
+  shamirOpening = config.shamirOpening, demoMode = config.demoMode, limits = config.limits }) {
   const app = express();
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
   app.use(express.json());
+  app.use(['/api/auth/login', '/api/auth/setup', '/api/auth/code'], rateLimit({ max: limits.signIn, minutes: 15,
+    message: 'Too many sign-in attempts from this connection. Wait 15 minutes and try again.' }));
+  app.use('/api/register', rateLimit({ max: limits.register, minutes: 60,
+    message: 'Too many registrations from this connection. Wait an hour and try again.' }));
   app.use(express.static(path.join(root, 'public')));
 
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
