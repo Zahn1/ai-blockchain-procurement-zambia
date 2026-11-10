@@ -10,7 +10,7 @@ import { createAuth } from './auth.js';
 import { registryClients } from './registries.js';
 import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'node:url';
-import { pacraStandIn, zraStandIn, ifmisStandIn, smsStandIn } from './standins/services.js';
+import { pacraStandIn, zraStandIn, ifmisStandIn, smsStandIn, STANDIN_HEADER } from './standins/services.js';
 import { createNotifier, smsClient } from './notify.js';
 import { ifmisClient } from './ifmis.js';
 import { aiClient, createRisk } from './risk.js';
@@ -27,20 +27,23 @@ const imported = await keys.importLegacyKeys();
 if (imported) console.log(`Imported ${imported} bid keys from data/bid-keys.json into the database.`);
 const auth = createAuth({ db, jwtSecret: process.env.JWT_SECRET, appKey: process.env.APP_KEY, twoFactor: config.twoFactor });
 
-const registries = registryClients({ pacraUrl: config.pacraUrl, zraUrl: config.zraUrl });
+// The stand-ins answer only requests carrying the shared key (audit S3); it is never sent to a real service's URL
+const key = config.standinKey;
+const standin = (url) => (url.includes('/stand-in/') ? { [STANDIN_HEADER]: key } : {});
+const registries = registryClients({ pacraUrl: config.pacraUrl, zraUrl: config.zraUrl, headers: standin(config.pacraUrl) });
 
-const ifmis = ifmisClient({ url: config.ifmisUrl });
-const notifier = createNotifier({ db, from: config.mailFrom, sms: smsClient({ url: config.smsUrl }),
+const ifmis = ifmisClient({ url: config.ifmisUrl, headers: standin(config.ifmisUrl) });
+const notifier = createNotifier({ db, from: config.mailFrom, sms: smsClient({ url: config.smsUrl, headers: standin(config.smsUrl) }),
   mailer: nodemailer.createTransport({ host: config.smtp.host, port: config.smtp.port, secure: false }) });
 
 const risk = createRisk({ db, ledger, auth, ai: aiClient({ url: config.aiUrl }), aiIdentity: actors.ai, officerIdentity: actors.officer });
 
 const app = createApp({ ledger, ipfs, store: dbStore(db), keys, receiptSigner, db, auth, registries, ifmis, notifier, risk });
 // Stand-in PACRA and ZRA services (3.5.2), reached by the back end over HTTP like the real ones
-app.use('/stand-in/pacra', pacraStandIn());
-app.use('/stand-in/zra', zraStandIn());
-app.use('/stand-in/ifmis', ifmisStandIn({ file: fileURLToPath(new URL('../data/ifmis-standin.json', import.meta.url)) })); // 3.5.6
-app.use('/stand-in/sms', smsStandIn()); // 3.5.10
+app.use('/stand-in/pacra', pacraStandIn({ key }));
+app.use('/stand-in/zra', zraStandIn({ key }));
+app.use('/stand-in/ifmis', ifmisStandIn({ key, file: fileURLToPath(new URL('../data/ifmis-standin.json', import.meta.url)) })); // 3.5.6
+app.use('/stand-in/sms', smsStandIn({ key, demoMode: config.demoMode })); // 3.5.10
 const server = app.listen(config.port, () => {
   console.log(`Procurement prototype on http://localhost:${config.port}`);
 });

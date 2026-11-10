@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { kwacha, when } from '../lib/format.js';
-import { BackLink, Button, ButtonLink, Card, Details, Field, Hash, Input, Message, PageHeader, Select, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
+import { BackLink, Button, ButtonLink, Card, Details, Field, Hash, Input, Message, PageHeader, Select, fileInputClass, TechnicalDetails, fileTypes, FILE_RULE } from '../components/ui.jsx';
 import { tenderLink } from './Tenders.jsx';
 
 const UNITS = { minutes: 1, hours: 60, days: 60 * 24 };
@@ -79,8 +79,8 @@ export default function PublishTender() {
                 <Input id="est" type="number" min="0.01" step="0.01" required inputMode="decimal" value={form.estValueKwacha} onChange={set('estValueKwacha')} />
               </Field>
             </div>
-            <Field label="Title" id="title" hint="Shown to bidders and the public">
-              <Input id="title" required maxLength={200} value={form.title} onChange={set('title')} />
+            <Field label="Title" id="title" hint="5 to 200 characters. Shown to bidders and the public">
+              <Input id="title" required minLength={5} maxLength={200} value={form.title} onChange={set('title')} />
             </Field>
             <Field label="Closes in" id="closesIn" hint={minutes >= 1 ? `Closes about ${when(new Date(Date.now() + minutes * 60_000).toISOString())}` : 'Between 1 minute and 90 days'}>
               <div className="flex gap-2">
@@ -92,8 +92,8 @@ export default function PublishTender() {
                 </div>
               </div>
             </Field>
-            <Field label="Tender document" id="document" hint="PDF or Word, up to 20 MB. Its digital fingerprint is kept in the permanent record.">
-              <input id="document" type="file" required onChange={(e) => setFile(e.target.files[0] ?? null)}
+            <Field label="Tender document" id="document" hint={`${FILE_RULE}. Its digital fingerprint is kept in the permanent record.`}>
+              <input id="document" type="file" accept={fileTypes} required onChange={(e) => setFile(e.target.files[0] ?? null)}
                 className={fileInputClass} />
             </Field>
           </div>

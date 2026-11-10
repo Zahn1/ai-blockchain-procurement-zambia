@@ -6,10 +6,10 @@ const zmw = (ngwee) => `K${(Number(ngwee) / 100).toLocaleString('en-GB', { minim
 const lusaka = (d) => new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lusaka' });
 
 /** SMS gateway client (the stand-in, or a real gateway behind the same URL). */
-export function smsClient({ url, fetchImpl = fetch }) {
+export function smsClient({ url, fetchImpl = fetch, headers = {} }) {
   return {
     async send(to, message) {
-      const res = await fetchImpl(`${url}/api/messages`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      const res = await fetchImpl(`${url}/api/messages`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers },
         body: JSON.stringify({ to, message }), signal: AbortSignal.timeout(10_000) });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? `SMS gateway returned ${res.status}`);

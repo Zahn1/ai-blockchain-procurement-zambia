@@ -42,6 +42,7 @@ test.each([
   ['privacy notice', null, '/privacy', {}, 'Privacy notice'],
   ['terms of use', null, '/terms', {}, 'Terms of use'],
   ['page not found', BIDDER, '/no-such-page', {}, 'There is no page here for you'],
+  ['my account', OFFICER, '/account', {}, 'My account'],
 ])('%s', async (_name, user, path, routes, heading) => {
   serve(user, routes);
   at(path);

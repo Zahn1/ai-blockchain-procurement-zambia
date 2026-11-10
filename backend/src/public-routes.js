@@ -4,11 +4,10 @@
 //   - download open data in OCDS, including amendments, milestones and payments
 //   - bid contents and personal data are never shown: companies appear, people do not
 import express from 'express';
-import multer from 'multer';
 import { AuthError } from './auth.js';
+import { upload } from './uploads.js';
 import { sha256 } from './sealed.js';
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const fail = (status, message) => new AuthError(status, message);
 export const OCID_PREFIX = 'ocds-zmproc'; // prototype prefix; ZPPA's live data uses its own (ocds-23g63a)

@@ -6,7 +6,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { day, kwacha, when } from '../lib/format.js';
-import { BackLink, Badge, Button, Card, Details, Field, Figures, Hash, Input, Message, PageHeader, Score, Select, Spinner, Table, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
+import { BackLink, Badge, Button, Card, Details, Field, Figures, Hash, Input, Message, PageHeader, Score, Select, Spinner, Table, fileInputClass, TechnicalDetails, useConfirm, fileTypes, FILE_RULE } from '../components/ui.jsx';
 import { contractStage } from './Contracts.jsx';
 import { tenderLink } from './Tenders.jsx';
 
@@ -20,6 +20,7 @@ function SignContract({ c, reload }) {
   const [rows, setRows] = useState([{ description: '', amountKwacha: String(c.amountNgwee / 100), dueDate: '' }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirm, dialog] = useConfirm();
   useEffect(() => { api('/contracts/inspectors').then(setInspectors).catch(() => setInspectors([])); }, []);
 
   const total = Math.round(rows.reduce((s, r) => s + (Number(r.amountKwacha) || 0), 0) * 100);
@@ -29,6 +30,8 @@ function SignContract({ c, reload }) {
 
   async function submit(e) {
     e.preventDefault();
+    if (!(await confirm({ title: 'Sign the contract?', confirmLabel: 'Sign contract',
+      body: `The signed contract and its ${rows.length} milestone${rows.length === 1 ? '' : 's'} (the payment schedule) are locked in the permanent record, with the inspector you chose.` }))) return;
     setBusy(true);
     setError('');
     const data = new FormData();
@@ -73,13 +76,14 @@ function SignContract({ c, reload }) {
               {(inspectors ?? []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </Select>
           </Field>
-          <Field label="Signed contract" id="contract-file" hint="Its digital fingerprint is kept, so any later change shows">
-            <input id="contract-file" type="file" required onChange={(e) => setFile(e.target.files[0] ?? null)} className={fileInputClass} />
+          <Field label="Signed contract" id="contract-file" hint={`${FILE_RULE}. Its digital fingerprint is kept, so any later change shows`}>
+            <input id="contract-file" type="file" accept={fileTypes} required onChange={(e) => setFile(e.target.files[0] ?? null)} className={fileInputClass} />
           </Field>
         </div>
         {error && <Message tone="error">{error}</Message>}
         <Button type="submit" busy={busy} disabled={!balanced || inStandstill}>{busy ? 'Signing…' : 'Sign contract'}</Button>
       </form>
+      {dialog}
     </Card>
   );
 }
@@ -90,9 +94,12 @@ function Certify({ c, m, reload, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [confirm, dialog] = useConfirm();
 
   async function submit(e) {
     e.preventDefault();
+    if (!(await confirm({ title: `Certify ${m.milestoneId} as complete?`, confirmLabel: 'Certify and request payment',
+      body: `Your certificate is recorded in your name and ${kwacha(m.amountNgwee)} is requested from IFMIS, unless the contract is flagged as high risk.` }))) return;
     setBusy(true);
     setError('');
     const data = new FormData();
@@ -125,12 +132,13 @@ function Certify({ c, m, reload, onClose }) {
       actions={<Button variant="ghost" onClick={onClose}>Cancel</Button>}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Field label="Signed completion certificate" id="certificate"><input id="certificate" type="file" required onChange={(e) => setFile(e.target.files[0] ?? null)} className={fileInputClass} /></Field>
+          <Field label="Signed completion certificate" id="certificate"><input id="certificate" type="file" accept={fileTypes} required onChange={(e) => setFile(e.target.files[0] ?? null)} className={fileInputClass} /></Field>
           <Field label="Completion date" id="completion"><Input id="completion" type="date" max={today()} required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         </div>
         {error && <Message tone="error">{error}</Message>}
         <Button type="submit" busy={busy}>{busy ? 'Checking…' : 'Certify and request payment'}</Button>
       </form>
+      {dialog}
     </Card>
   );
 }
@@ -151,6 +159,7 @@ export default function ContractDetail() {
   const [error, setError] = useState('');
   const [certifying, setCertifying] = useState(null);
   const [retry, setRetry] = useState({});
+  const [confirm, dialog] = useConfirm();
   const load = useCallback(() => api(`/contracts/detail?awardId=${encodeURIComponent(id)}`).then(setC).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -165,6 +174,8 @@ export default function ContractDetail() {
   const ms = c.milestones.find((m) => m.milestoneId === certifying);
 
   async function pay(m) {
+    if (!(await confirm({ title: `Request payment for ${m.milestoneId}?`, confirmLabel: 'Request payment',
+      body: `${kwacha(m.amountNgwee)} is requested from IFMIS. If it goes through, the payment is recorded permanently.` }))) return;
     setRetry({ ...retry, [m.milestoneId]: 'busy' });
     try {
       const r = await api('/contracts/pay', { body: { awardId: c.awardId, milestoneId: m.milestoneId } });
@@ -184,6 +195,7 @@ export default function ContractDetail() {
         <div className="mb-6"><Message tone={awarded.risk?.alert ? 'warning' : 'success'} title="Award recorded">
           The standstill period runs until {when(awarded.standstillEnds)}.
           {awarded.risk && <> The AI risk score for this award is {awarded.risk.score}{awarded.risk.alert ? `; alert ${awarded.risk.alertId} was raised and payments on this contract are held until a regulator decides.` : '.'}</>}
+          {!awarded.risk && <> The AI risk check could not run just now. It runs again before any payment, and no payment is made until it has.</>}
         </Message></div>
       )}
       {unresolved.length > 0 && (
@@ -254,6 +266,7 @@ export default function ContractDetail() {
           )}
         </Card>
       </div>
+      {dialog}
     </>
   );
 }

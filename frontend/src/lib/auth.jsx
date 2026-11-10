@@ -21,6 +21,12 @@ export function AuthProvider({ children }) {
     api('/auth/me').then(setUser).catch(() => signOut()).finally(() => setLoading(false));
   }, [signOut]);
 
+  /** Signs out on the server too, so the session cannot be used again (audit S4), then here. */
+  const logOut = useCallback(async () => {
+    await api('/auth/logout', { method: 'POST' }).catch(() => {});
+    signOut('You have signed out.');
+  }, [signOut]);
+
   /** Finishes the second step: stores the session and loads the user. */
   const complete = useCallback(({ token, user: u }) => {
     setToken(token);
@@ -29,7 +35,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, notice, setNotice, complete, signOut }}>
+    <AuthContext.Provider value={{ user, loading, notice, setNotice, complete, signOut, logOut }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,6 +1,7 @@
 // AI risk scoring of procurement events (Chapter 3, 3.5.7). The back end works out each event's details, asks the
 // AI service for a score and explanation, and at the threshold raises an alert on the ledger as the AI service's own
-// identity, with the hash of the explanation. A failure here never blocks the procurement action; it is logged.
+// identity, with the hash of the explanation. A failure is logged and returns null: an award still goes ahead, but a
+// payment is held until scoring works again (fails closed, audit S9; see contract-routes.js).
 import crypto from 'node:crypto';
 import { reportHash } from './evaluation.js';
 

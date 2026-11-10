@@ -5,7 +5,7 @@ import { Download, Send } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { kwacha, tenderStage, when } from '../lib/format.js';
-import { BackLink, Badge, Button, ButtonLink, Card, Details, Field, Hash, Message, PageHeader, Spinner, Table, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
+import { BackLink, Badge, Button, ButtonLink, Card, Details, Field, Hash, Message, PageHeader, Spinner, Table, fileInputClass, TechnicalDetails, fileTypes } from '../components/ui.jsx';
 
 function VerifyDocument({ reference }) {
   const [file, setFile] = useState(null);
@@ -28,7 +28,7 @@ function VerifyDocument({ reference }) {
     <Card title="Check a document" description="Is a copy you hold the genuine one? Choose the file and we will tell you.">
       <form onSubmit={check} className="space-y-4">
         <Field label="Document" id="verify-file">
-          <input id="verify-file" type="file" required onChange={(e) => { setFile(e.target.files[0] ?? null); setResult(null); }}
+          <input id="verify-file" type="file" accept={fileTypes} required onChange={(e) => { setFile(e.target.files[0] ?? null); setResult(null); }}
             className={fileInputClass} />
         </Field>
         <Button type="submit" variant="secondary" busy={busy}>Check the document</Button>

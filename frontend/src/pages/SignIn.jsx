@@ -82,6 +82,7 @@ export default function SignIn() {
             </form>
           </div>
           <div className="mt-6 space-y-2 text-sm text-slate-600">
+            <p><span className="font-medium text-slate-800">Forgot your password?</span> Ask your system administrator to set a temporary one. You will choose a new password when you next sign in.</p>
             <p>A supplier without an account? <Link className="font-medium text-brand-700 hover:underline" to="/register">Register as a bidder</Link></p>
             <p>Anyone can <Link className="font-medium text-brand-700 hover:underline" to="/public">search and verify public records</Link> without signing in.</p>
           </div>

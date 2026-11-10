@@ -37,6 +37,18 @@ export function authRoutes({ db, auth, committeeIdentities = [], inspectorIdenti
   }));
   r.get('/auth/me', auth.requireAuth, (req, res) => res.json(publicUser(req.user)));
 
+  // Sign out: the session ends on the server too, on every device (audit S4)
+  r.post('/auth/logout', auth.requireAuth, wrap(async (req, res) => {
+    await auth.endSessions(req.user.id);
+    await auth.audit(req.user.id, 'logout', null, req.ip);
+    res.status(204).end();
+  }));
+
+  // Change your own password (audit S4, U2). Other sessions end; this one gets a new token.
+  r.post('/auth/password', auth.requireAuth, wrap(async (req, res) => {
+    res.json(await auth.changePassword(req.user, req.body.currentPassword, req.body.newPassword, req.ip));
+  }));
+
   // Administrator only from here
   const admin = [auth.requireAuth, auth.requireRole('ADMIN')];
 
@@ -87,8 +99,9 @@ export function authRoutes({ db, auth, committeeIdentities = [], inspectorIdenti
     if (role !== undefined && role !== target.role) {
       data.fabricIdentity = signsOwnTransactions(role) ? await freeIdentity(role) : null;
     }
+    if (data.status === 'SUSPENDED') data.tokenVersion = { increment: 1 }; // signed out everywhere at once (audit S4)
     const user = await db.user.update({ where: { id: target.id }, data, include: { supplier: true } });
-    await auth.audit(req.user.id, 'user.updated', { userId: user.id, ...data }, req.ip);
+    await auth.audit(req.user.id, 'user.updated', { userId: user.id, ...data, tokenVersion: undefined }, req.ip);
     res.json(publicUser(user));
   }));
 
@@ -98,6 +111,20 @@ export function authRoutes({ db, auth, committeeIdentities = [], inspectorIdenti
       data: { totpEnabled: false, totpSecret: null, totpLastStep: null } }).catch(() => null);
     if (!user) throw new AuthError(404, 'User not found.');
     await auth.audit(req.user.id, 'user.code_reset', { userId: user.id }, req.ip);
+    res.json(publicUser(user));
+  }));
+
+  // Forgotten password (audit U2): the administrator sets a temporary one, given to the user privately. Their sessions end,
+  // and at their next sign-in (still with their authenticator code) they must choose a new password before anything else.
+  r.post('/admin/users/:id/temporary-password', admin, wrap(async (req, res) => {
+    if (req.params.id === req.user.id) throw bad('Change your own password from My account.');
+    const password = String(req.body.password ?? '');
+    if (password.length < MIN_PASSWORD) throw bad(`The temporary password must be at least ${MIN_PASSWORD} characters.`);
+    const user = await db.user.update({ where: { id: req.params.id }, include: { supplier: true }, data: {
+      passwordHash: await hashPassword(password), mustChangePassword: true, tokenVersion: { increment: 1 },
+      failedLogins: 0, lockedUntil: null } }).catch(() => null);
+    if (!user) throw new AuthError(404, 'User not found.');
+    await auth.audit(req.user.id, 'user.temporary_password', { userId: user.id }, req.ip);
     res.json(publicUser(user));
   }));
 

@@ -4,14 +4,13 @@
 //   - if valid and not flagged as high risk, a payment instruction goes to IFMIS
 //   - the IFMIS payment reference is recorded on the ledger
 import express from 'express';
-import multer from 'multer';
 import crypto from 'node:crypto';
 import { AuthError } from './auth.js';
+import { upload } from './uploads.js';
 import { requireOwnEntity, ownEntityTenders } from './access.js';
 import { sha256 } from './sealed.js';
 import { endOfDayInZambia } from './registries.js';
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const fail = (status, message) => new AuthError(status, message);
 const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, 'Z'); // RFC 3339, as the chaincode expects
@@ -53,14 +52,32 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
     if (user.role === 'INSPECTOR' && c.inspectorId !== user.id) throw fail(403, 'You are not the inspector for this contract.');
   }
 
+  /** True if the last attempt to score this tender (at award) failed, so it has never been scored. */
+  async function tenderScoringFailed(reference) {
+    const last = await db.auditLog.findFirst({ where: { action: { in: ['risk.scored', 'risk.scoring_failed'] },
+      detail: { path: ['subjectId'], equals: reference } }, orderBy: { createdAt: 'desc' } });
+    return last?.action === 'risk.scoring_failed';
+  }
+
   /**
    * Pays a certified milestone: ask the ledger whether it is payable (certified, within the terms, not flagged as
    * high risk); if so send the instruction to IFMIS and record its reference on the ledger. Otherwise hold it.
    */
-  async function payMilestone(c, m, actor, ip) {
+  async function payMilestone(c, m, actor, ip, assessed) {
     const amount = Number(m.amountNgwee);
     const paymentId = `PAY-${c.awardId}-${m.milestoneId}`;
     const where = { awardId_milestoneId: { awardId: c.awardId, milestoneId: m.milestoneId } };
+    // Fails closed (audit S9): no payment unless the AI has scored the contract now, and the tender at award
+    if (!risk?.disabled) {
+      const contractScore = assessed !== undefined ? assessed : await risk.assess('contract', c.awardId, 'PAYMENT_RETRY');
+      const tenderScore = contractScore && (await tenderScoringFailed(c.tenderRef)) ? await risk.assess('tender', c.tenderRef, 'TENDER_AWARDED') : true;
+      if (!contractScore || !tenderScore) {
+        const note = 'Risk check unavailable: the AI risk service could not score this contract, so the payment is held. Try the payment again once the service is back.';
+        await db.milestone.update({ where, data: { paymentStatus: 'HELD', paymentNote: note } });
+        await auth.audit(actor.id, 'payment.held_risk_unavailable', { awardId: c.awardId, milestoneId: m.milestoneId }, ip);
+        return { status: 'HELD', reason: note, riskCheck: 'UNAVAILABLE' };
+      }
+    }
     const check = await ledger.evaluate(officerIdentity, 'MilestoneContract:CheckPayable', c.awardId, m.milestoneId, amount);
     if (!check.payable) {
       await db.milestone.update({ where, data: { paymentStatus: 'HELD', paymentNote: check.reason } });
@@ -214,7 +231,7 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
 
     // 3.5.7: score the contract before paying, so a new alert holds this payment straight away
     const assessed = await risk?.assess('contract', c.awardId, 'MILESTONE_CERTIFIED');
-    const payment = await payMilestone(c, m, req.user, req.ip);
+    const payment = await payMilestone(c, m, req.user, req.ip, assessed);
     res.json({ certifyTxId: tx.txId, certificateHash, payment,
       risk: assessed && { score: assessed.score, alert: assessed.alert, alertId: assessed.alertId ?? null } });
   }));

@@ -20,8 +20,11 @@ export const publicUser = (u) => ({
   id: u.id, email: u.email, name: u.name, role: u.role, status: u.status,
   entityId: u.entityId, totpEnabled: u.totpEnabled, phone: u.phone ?? null,
   supplierRef: u.supplier?.supplierRef ?? null, companyName: u.supplier?.companyName ?? null,
-  fabricIdentity: u.fabricIdentity ?? null,
+  fabricIdentity: u.fabricIdentity ?? null, mustChangePassword: !!u.mustChangePassword,
 });
+
+// While a temporary password is in use, a session can only do these: see who it is, change the password, sign out
+const ALLOWED_BEFORE_CHANGE = ['/api/auth/me', '/api/auth/password', '/api/auth/logout'];
 
 export class AuthError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -52,12 +55,12 @@ export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent P
     await db.auditLog.create({ data: { userId, action, detail, ip } });
   }
 
+  // `ver` ties the session to the user's tokenVersion: bumping it ends every earlier session (audit S4)
+  const sessionToken = (user) => token(user.id, 'session', `${SESSION_HOURS}h`, { role: user.role, ver: user.tokenVersion ?? 0 });
+
   async function session(user, ip) {
     await audit(user.id, 'login.success', null, ip);
-    return {
-      token: token(user.id, 'session', `${SESSION_HOURS}h`, { role: user.role }),
-      user: publicUser(user),
-    };
+    return { token: sessionToken(user), user: publicUser(user) };
   }
 
   // A code is accepted once: later codes must come from a later 30-second time step.
@@ -144,9 +147,13 @@ export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent P
     requireAuth: async (req, _res, next) => {
       try {
         const raw = (req.headers.authorization ?? '').replace(/^Bearer /, '');
-        const { sub } = readToken(raw, 'session');
+        const { sub, ver = 0 } = readToken(raw, 'session');
         const user = await db.user.findUnique({ where: { id: sub }, include: { supplier: true } });
         if (!user || user.status !== 'ACTIVE' || (twoFactor && !user.totpEnabled)) throw new AuthError(401, 'Please sign in.');
+        if (ver !== user.tokenVersion) throw new AuthError(401, 'Your session has ended. Please sign in again.');
+        if (user.mustChangePassword && !ALLOWED_BEFORE_CHANGE.includes(req.originalUrl.split('?')[0])) {
+          throw new AuthError(403, 'Change your temporary password first.');
+        }
         req.user = user;
         next();
       } catch (err) {
@@ -157,7 +164,27 @@ export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent P
     /** Presentation mode only (demo-routes.js): a session for a demo account, issued for the administrator and audited. */
     async presenterSession(user, presenterId, ip) {
       await audit(presenterId, 'demo.session_issued', { userId: user.id, email: user.email }, ip);
-      return { token: token(user.id, 'session', `${SESSION_HOURS}h`, { role: user.role }), user: publicUser(user) };
+      return { token: sessionToken(user), user: publicUser(user) };
+    },
+
+    /** Ends every session of this user, on every device (sign-out, password change, suspension). */
+    async endSessions(userId) {
+      return db.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } }, include: { supplier: true } });
+    },
+
+    /** Changes the user's own password: the current one must be right; every other session ends; a new one is returned. */
+    async changePassword(user, current, next, ip) {
+      if (!(await bcrypt.compare(String(current ?? ''), user.passwordHash))) {
+        await audit(user.id, 'password.change_refused', null, ip);
+        throw new AuthError(400, 'Your current password is not right.');
+      }
+      const fresh = String(next ?? '');
+      if (fresh.length < MIN_PASSWORD) throw new AuthError(400, `The new password must be at least ${MIN_PASSWORD} characters.`);
+      if (await bcrypt.compare(fresh, user.passwordHash)) throw new AuthError(400, 'Choose a password different from the current one.');
+      const updated = await db.user.update({ where: { id: user.id }, include: { supplier: true }, data: {
+        passwordHash: await hashPassword(fresh), mustChangePassword: false, tokenVersion: { increment: 1 } } });
+      await audit(user.id, 'password.changed', null, ip);
+      return { token: sessionToken(updated), user: publicUser(updated) };
     },
 
     requireRole: (...roles) => (req, _res, next) => {

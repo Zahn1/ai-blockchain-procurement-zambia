@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { evaluationStage } from '../pages/Evaluation.jsx';
 import { contractStage } from '../pages/Contracts.jsx';
-import { at, calls, serve, submit } from './helpers.jsx';
+import { at, calls, serve, submit, confirmDialog } from './helpers.jsx';
 
 const past = new Date(Date.now() - 3_600_000).toISOString();
 const future = new Date(Date.now() + 86_400_000).toISOString();
@@ -55,6 +55,7 @@ describe('committee member', () => {
     serve(MEMBER, { [EV_PATH]: [200, evaluation()], 'POST /evaluation/approve': [200, { txId: 'tx9', block: 120 }] });
     at(`/evaluation/tender?ref=${encodeURIComponent(REF)}`);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve opening' }));
+    await confirmDialog('Approve opening');
     expect(await screen.findByText('Your approval is recorded.')).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/evaluation/approve').body).toBe(JSON.stringify({ reference: REF }));
   });
@@ -70,6 +71,7 @@ describe('committee member', () => {
       { bidId: 'B1', integrity: 'MATCH' }, { bidId: 'B2', integrity: 'MISMATCH', reason: 'The stored file does not match the hash recorded on the ledger.' }] }] });
     at(`/evaluation/tender?ref=${encodeURIComponent(REF)}`);
     fireEvent.click(await screen.findByRole('button', { name: /Open 2 bids/ }));
+    await confirmDialog('Open the bids');
     expect(await screen.findByText(/B2: The stored file does not match the hash recorded on the ledger/)).toBeInTheDocument();
   });
 
@@ -160,6 +162,7 @@ describe('inspector', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Certify' }));
     fireEvent.change(screen.getByLabelText('Signed completion certificate'), { target: { files: [new File(['c'], 'cert.pdf')] } });
     submit('Certify and request payment');
+    await confirmDialog('Certify and request payment');
     expect(await screen.findByText('Paid through IFMIS: IFMIS-2026-000123')).toBeInTheDocument();
     const sent = calls.find((c) => c.path === '/contracts/certify').body;
     expect(sent.get('milestoneId')).toBe('MS-1');

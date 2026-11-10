@@ -1,7 +1,6 @@
 // HTTP API: sign-in and administration (3.5.1), tender publication (3.5.3) and encrypted bid submission (3.5.4).
 // Dependencies are passed in so tests can replace the ledger, IPFS and storage with fakes.
 import express from 'express';
-import multer from 'multer';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { root, config, actors, committeeIdentities as defaultCommittee, inspectorIdentities as defaultInspectors,
@@ -18,14 +17,14 @@ import { publicRoutes, publicCid } from './public-routes.js';
 import { reportRoutes } from './reports.js';
 import { dashboardRoutes } from './dashboard-routes.js';
 import { demoRoutes } from './demo-routes.js';
-import { securityHeaders, rateLimit } from './protection.js';
+import { securityHeaders, rateLimit, PROTOTYPE_CSP } from './protection.js';
+import { upload, requestError } from './uploads.js';
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 const ID = /^[A-Za-z0-9._/-]{3,64}$/;
 
 const silent = { tenderPublished() {}, bidReceived() {}, contractAwarded() {}, paymentMade() {}, flush: async () => {} };
-const noRisk = { assess: async () => null };
+const noRisk = { assess: async () => null, disabled: true }; // no AI service configured (tests): nothing to fail closed on
 
 export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, registries, ifmis, notifier = silent, risk = noRisk,
   committeeIdentities = defaultCommittee, inspectorIdentities = defaultInspectors, regulatorIdentities = defaultRegulators,
@@ -33,12 +32,13 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders);
-  app.use(express.json());
-  app.use(['/api/auth/login', '/api/auth/setup', '/api/auth/code'], rateLimit({ max: limits.signIn, minutes: 15,
+  app.use(express.json({ limit: '100kb' }));
+  app.use(['/api/auth/login', '/api/auth/setup', '/api/auth/code', '/api/auth/password'], rateLimit({ max: limits.signIn, minutes: 15,
     message: 'Too many sign-in attempts from this connection. Wait 15 minutes and try again.' }));
   app.use('/api/register', rateLimit({ max: limits.register, minutes: 60,
     message: 'Too many registrations from this connection. Wait an hour and try again.' }));
-  app.use(express.static(path.join(root, 'public')));
+  // The old prototype page keeps its script inline, so only its own files get the looser policy
+  app.use(express.static(path.join(root, 'public'), { setHeaders: (res) => res.set('Content-Security-Policy', PROTOTYPE_CSP) }));
 
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
   const bad = (res, message) => res.status(400).json({ error: message });
@@ -61,6 +61,8 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
     const estValue = Math.round(Number(req.body.estValueKwacha) * 100); // ngwee
     const minutes = Number(req.body.closesInMinutes);
     if (!req.file) return bad(res, 'Attach the tender document.');
+    const cleanTitle = String(title ?? '').trim();
+    if (cleanTitle.length < 5 || cleanTitle.length > 200) return bad(res, 'The title must be 5–200 characters.');
     if (!ID.test(reference ?? '')) return bad(res, 'Reference must be 3–64 characters: letters, digits, . _ / -');
     if (!(estValue > 0)) return bad(res, 'Estimated value must be a positive amount in kwacha.');
     if (!(minutes >= 1 && minutes <= 60 * 24 * 90)) return bad(res, 'Closing time must be between 1 minute and 90 days from now.');
@@ -72,7 +74,7 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
       reference, estValue, closingTime, JSON.stringify([docHash]), 2);
 
     // Title and file name stay off-chain (ledger rule: hashes, IDs, amounts and statuses only)
-    const record = { reference, title: title ?? '', fileName: req.file.originalname, docHash, cid,
+    const record = { reference, title: cleanTitle, fileName: req.file.originalname, docHash, cid,
       closingTime, txId: tx.txId, block: tx.block, publishedAt: new Date().toISOString() };
     await store.addTender({ ...record, publishedById: req.user.id });
     await auth.audit(req.user.id, 'tender.published', { reference, txId: tx.txId }, req.ip);
@@ -182,6 +184,8 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
 
   // Ledger rejections become 409 with the chaincode's reason; sign-in and role errors keep their status.
   app.use((err, _req, res, _next) => {
+    const rejected = requestError(err); // bad JSON, too large, or an upload outside the rules (audit S5)
+    if (rejected) return res.status(rejected[0]).json({ error: rejected[1], source: 'request' });
     if (err.name === 'AuthError' || err.constructor?.name === 'AuthError') {
       return res.status(err.status).json({ error: err.message, source: 'auth' });
     }

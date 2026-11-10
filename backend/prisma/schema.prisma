@@ -53,6 +53,10 @@ model User {
   totpLastStep Int? // last accepted time step, so a code cannot be reused
   failedLogins Int       @default(0)
   lockedUntil  DateTime?
+  // Sessions (audit S4): every session token carries this number; signing out, a password change or a suspension adds
+  // one, which ends every earlier session at once. A temporary password set by an administrator must be changed first.
+  tokenVersion       Int     @default(0)
+  mustChangePassword Boolean @default(false)
 
   auditLogs        AuditLog[]
   committees       CommitteeMember[]

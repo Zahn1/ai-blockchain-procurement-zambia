@@ -1,7 +1,7 @@
 // Front end, step 4b: the administrator manages users and entities (3.5.1), re-checks bidders (3.5.2) and reads the audit log.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { at, calls, serve, submit } from './helpers.jsx';
+import { at, calls, serve, submit, confirmDialog } from './helpers.jsx';
 
 const ADMIN = { id: 'a1', name: 'System Administrator', role: 'ADMIN' };
 const USERS = [
@@ -29,6 +29,8 @@ describe('users', () => {
     serve(ADMIN, routes({ 'PATCH /admin/users/u1': [200, { ...USERS[1], status: 'SUSPENDED' }] }));
     at('/admin/users');
     fireEvent.click((await screen.findAllByRole('button', { name: 'Suspend' }))[0]);
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false); // nothing happens until it is confirmed
+    await confirmDialog('Suspend');
     expect(await screen.findByText('Mwila Banda is suspended and can no longer sign in.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/admin/users/u1', body: JSON.stringify({ status: 'SUSPENDED' }) });
   });

@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { day, kwacha } from '../lib/format.js';
-import { Badge, Button, Card, Message, PageHeader, Spinner, Table } from '../components/ui.jsx';
+import { Badge, Button, Card, Message, PageHeader, Spinner, Table, useConfirm } from '../components/ui.jsx';
 
 export const contractLink = (awardId) => `/contracts/detail?id=${encodeURIComponent(awardId)}`;
 
@@ -22,9 +22,12 @@ function Awardable() {
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [confirm, dialog] = useConfirm();
   useEffect(() => { api('/contracts/awardable').then(setRows).catch(() => setRows([])); }, []);
 
-  async function award(reference) {
+  async function award(reference, bidId) {
+    if (!(await confirm({ title: `Award ${reference} to bid ${bidId}?`, confirmLabel: 'Award the contract',
+      body: 'The award and the evaluation report are locked in the permanent record, and the standstill period for objections begins.' }))) return;
     setBusy(reference);
     setError('');
     try {
@@ -44,8 +47,9 @@ function Awardable() {
         { key: 'reference', label: 'Tender', mono: true },
         { key: 'title', label: 'Title', wide: true },
         { key: 'bidId', label: 'Recommended bid', mono: true },
-        { key: 'action', label: '', align: 'right', render: (r) => <Button busy={busy === r.reference} disabled={!!busy} className="min-h-8 px-3 py-1" onClick={() => award(r.reference)}>Award</Button> },
+        { key: 'action', label: '', align: 'right', render: (r) => <Button busy={busy === r.reference} disabled={!!busy} className="min-h-8 px-3 py-1" onClick={() => award(r.reference, r.bidId)}>Award</Button> },
       ]} />
+      {dialog}
     </Card>
   );
 }

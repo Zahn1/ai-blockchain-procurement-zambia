@@ -1,5 +1,5 @@
 // Shared building blocks, so every screen looks and behaves the same (see DESIGN.md).
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, Info, Loader2, XCircle } from 'lucide-react';
 
@@ -296,4 +296,68 @@ export function Steps({ steps }) {
   );
 }
 
+/** The document types the back end accepts (audit S5), at most 10 MB each. */
+export const fileTypes = '.pdf,.docx,.xlsx,.zip,.txt';
+export const FILE_RULE = 'PDF, Word, Excel, ZIP or text, up to 10 MB';
+
 export const fileInputClass = 'block w-full text-sm text-slate-700 file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-slate-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-800 hover:file:bg-slate-50';
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Asks before an action that cannot be undone (audit U1). Says in plain words what will happen. Keyboard focus stays
+ * inside while it is open, Escape cancels, and focus goes back to the button that opened it.
+ */
+export function ConfirmDialog({ open, title, children, confirmLabel = 'Confirm', tone = 'primary', onConfirm, onCancel }) {
+  const box = useRef(null);
+  const id = useId();
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    box.current?.querySelector('[data-cancel]')?.focus(); // the safe choice first
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); cancelRef.current(); return; }
+      if (e.key !== 'Tab') return;
+      const items = [...(box.current?.querySelectorAll(FOCUSABLE) ?? [])];
+      if (!items.length) return;
+      const [first, last] = [items[0], items[items.length - 1]];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!box.current.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); opener?.focus?.(); };
+  }, [open]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+      <div ref={box} role="alertdialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`}
+        className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+        <h2 id={`${id}-title`} className="text-base font-semibold text-slate-900">{title}</h2>
+        <div id={`${id}-body`} className="mt-2 space-y-2 text-sm text-slate-700">
+          {children}
+          <p className="font-medium text-slate-900">This is permanent and cannot be undone.</p>
+        </div>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" data-cancel onClick={onCancel}>Cancel</Button>
+          <Button variant={tone} onClick={onConfirm}>{confirmLabel}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** `const [confirm, dialog] = useConfirm()`; render `dialog`, then `if (await confirm({ title, body, confirmLabel }))`. */
+export function useConfirm() {
+  const [ask, setAsk] = useState(null);
+  const confirm = useCallback((options) => new Promise((resolve) => setAsk({ ...options, resolve })), []);
+  const close = (answer) => { ask?.resolve(answer); setAsk(null); };
+  const dialog = (
+    <ConfirmDialog open={!!ask} title={ask?.title} confirmLabel={ask?.confirmLabel} tone={ask?.tone} onConfirm={() => close(true)} onCancel={() => close(false)}>
+      {ask?.body && <p>{ask.body}</p>}
+    </ConfirmDialog>
+  );
+  return [confirm, dialog];
+}

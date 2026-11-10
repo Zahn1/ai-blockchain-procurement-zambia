@@ -6,7 +6,7 @@ import { Download, LockOpen, PenLine } from 'lucide-react';
 import { api, download } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { kwacha, when } from '../lib/format.js';
-import { BackLink, Badge, Button, Card, Details, Field, Hash, Input, Message, PageHeader, Select, Spinner, Steps, Table, Textarea, TechnicalDetails } from '../components/ui.jsx';
+import { BackLink, Badge, Button, Card, Details, Field, Hash, Input, Message, PageHeader, Select, Spinner, Steps, Table, Textarea, TechnicalDetails, useConfirm } from '../components/ui.jsx';
 import { tenderLink } from './Tenders.jsx';
 
 const MIN_JUSTIFICATION = 50; // as the back end requires
@@ -89,6 +89,7 @@ function Committee({ ev, reload }) {
   const [candidates, setCandidates] = useState(null);
   const [chosen, setChosen] = useState(() => new Set(ev.committee.map((m) => m.id)));
   const [run, busy, error, done] = useAction(reload);
+  const [confirm, dialog] = useConfirm();
   const canAppoint = user.role === 'OFFICER' && !ev.committee.some((m) => m.approvedAt) && !ev.recommendation;
   useEffect(() => { if (canAppoint) api('/evaluation/candidates').then(setCandidates).catch(() => setCandidates([])); }, [canAppoint]);
   const mine = ev.committee.find((m) => m.id === user.id);
@@ -110,7 +111,12 @@ function Committee({ ev, reload }) {
         ) : <Message tone="warning">No committee has been appointed for this tender.</Message>}
 
         {mine && !mine.approvedAt && (ev.closed
-          ? <Button busy={busy} onClick={() => run(() => api('/evaluation/approve', { body: { reference: ev.reference } }))}><PenLine className="h-4 w-4" aria-hidden /> Approve opening</Button>
+          ? <Button busy={busy} onClick={async () => {
+            if (await confirm({ title: 'Approve opening the bids?', confirmLabel: 'Approve opening',
+              body: `Your approval is signed in your name and kept in the permanent record. Once ${ev.quorum} members have approved, the bids can be opened.` })) {
+              run(() => api('/evaluation/approve', { body: { reference: ev.reference } }));
+            }
+          }}><PenLine className="h-4 w-4" aria-hidden /> Approve opening</Button>
           : <p className="text-sm text-slate-600">You can approve opening after the tender closes on {when(ev.closingTime)}. Not before.</p>)}
 
         {canAppoint && candidates && (
@@ -133,6 +139,7 @@ function Committee({ ev, reload }) {
         {done?.txId && <Message tone="success">Your approval is recorded.</Message>}
         {ev.opening?.mode === 'SHAMIR' && <KeyShare ev={ev} reload={reload} />}
       </div>
+      {dialog}
     </Card>
   );
 }
@@ -179,6 +186,7 @@ function Bids({ ev, reload }) {
   const { user } = useAuth();
   const [selected, setSelected] = useState(null);
   const [run, busy, error, done] = useAction(reload);
+  const [confirm, dialog] = useConfirm();
   const member = ev.me.onCommittee;
   const unopened = ev.bids.filter((b) => !b.integrity).length;
   const sharesShort = ev.opening?.mode === 'SHAMIR' && ev.opening.provided < ev.opening.threshold;
@@ -191,7 +199,12 @@ function Bids({ ev, reload }) {
       <Card title={`Bids (${ev.bids.length})`} padded={false}
         actions={sharesShort && ev.openingApproved && unopened > 0
           ? <span className="text-sm text-slate-600">Waiting for key shares: {ev.opening.provided} of {ev.opening.threshold}</span>
-          : canOpen && <Button busy={busy} onClick={() => run(() => api('/evaluation/open', { body: { reference: ev.reference } }))}>
+          : canOpen && <Button busy={busy} onClick={async () => {
+            if (await confirm({ title: `Open ${unopened} sealed bid${unopened === 1 ? '' : 's'}?`, confirmLabel: 'Open the bids',
+              body: 'Each bid is checked against its digital fingerprint, then unlocked so the committee can read it. Opened bids cannot be sealed again.' })) {
+              run(() => api('/evaluation/open', { body: { reference: ev.reference } }));
+            }
+          }}>
           <LockOpen className="h-4 w-4" aria-hidden /> Open {unopened} bid{unopened === 1 ? '' : 's'}</Button>}>
         {(error || done) && (
           <div className="border-b border-slate-200 p-4">
@@ -217,6 +230,7 @@ function Bids({ ev, reload }) {
         ]} />
       </Card>
       {bid && <ScoreBid key={bid.bidId} ev={ev} bid={bid} reload={reload} onClose={() => setSelected(null)} />}
+      {dialog}
     </>
   );
 }
@@ -243,6 +257,7 @@ function Recommendation({ ev, reload }) {
   const [bidId, setBidId] = useState(ev.ranking.recommendedBidId ?? '');
   const [justification, setJustification] = useState('');
   const [run, busy, error] = useAction(reload);
+  const [confirm, dialog] = useConfirm();
   const rec = ev.recommendation;
 
   if (rec) {
@@ -264,7 +279,13 @@ function Recommendation({ ev, reload }) {
 
   return (
     <Card title="Make the recommendation" description="Once made, scores and prices are locked.">
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => api('/evaluation/recommend', { body: { reference: ev.reference, bidId, justification } })); }}>
+      <form className="space-y-4" onSubmit={async (e) => {
+        e.preventDefault();
+        if (await confirm({ title: `Recommend ${bidId}?`, confirmLabel: 'Record recommendation',
+          body: 'The committee\'s recommendation is recorded with the full evaluation report. Scores and prices are then locked.' })) {
+          run(() => api('/evaluation/recommend', { body: { reference: ev.reference, bidId, justification } }));
+        }
+      }}>
         <Field label="Recommended bid" id="rec-bid">
           <Select id="rec-bid" required value={bidId} onChange={(e) => setBidId(e.target.value)}>
             <option value="">Choose an eligible bid</option>
@@ -280,6 +301,7 @@ function Recommendation({ ev, reload }) {
         {error && <Message tone="error">{error}</Message>}
         <Button type="submit" busy={busy} disabled={!bidId || (departs && justification.trim().length < MIN_JUSTIFICATION)}>Record recommendation</Button>
       </form>
+      {dialog}
     </Card>
   );
 }

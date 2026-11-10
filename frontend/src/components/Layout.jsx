@@ -1,7 +1,7 @@
 // The signed-in shell: sidebar with the role's sections, top bar with the user and sign-out.
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import { Landmark, LogOut, Menu, X } from 'lucide-react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Landmark, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { NAV, navGroups } from '../nav.js';
 import { ROLE_NAMES } from '../lib/format.js';
@@ -52,7 +52,7 @@ function Sidebar({ onNavigate }) {
 }
 
 export default function Layout() {
-  const { user, signOut } = useAuth();
+  const { user, logOut } = useAuth();
   const [open, setOpen] = useState(false);
   return (
     <div className="min-h-screen lg:flex">
@@ -73,8 +73,11 @@ export default function Layout() {
               <p className="text-sm font-medium text-slate-900">{user.name}</p>
               <p className="text-xs text-slate-500">{ROLE_NAMES[user.role]}{user.companyName ? ` · ${user.companyName}` : ''}</p>
             </div>
+            <Link to="/account" className="inline-flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900">
+              <UserRound className="h-4 w-4" aria-hidden /> My account
+            </Link>
             <span className="h-8 w-px bg-slate-200" aria-hidden />
-            <button type="button" onClick={() => signOut()} className="inline-flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900">
+            <button type="button" onClick={() => logOut()} className="inline-flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900">
               <LogOut className="h-4 w-4" aria-hidden /> Sign out
             </button>
           </div>

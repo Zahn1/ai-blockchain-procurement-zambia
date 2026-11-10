@@ -2,8 +2,16 @@
 // address can try to sign in or register. The account lock in auth.js (5 wrong passwords) stops guessing one account;
 // this stops one address trying a few passwords on many accounts, or flooding registration.
 
+// Content-Security-Policy (audit S4): only this site's own scripts, styles, images and connections; no plug-ins, no
+// framing. Inline styles are allowed because the old prototype page (served only in presentation mode) uses them.
+export const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
+// The old single-page prototype (backend/public, presentation mode only) keeps its script inline in the page
+export const PROTOTYPE_CSP = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
+
 export function securityHeaders(req, res, next) {
   res.set({
+    'Content-Security-Policy': CSP,
     'X-Content-Type-Options': 'nosniff', // the browser must not guess file types (e.g. run an upload as a script)
     'X-Frame-Options': 'DENY', // no framing by other sites (click-jacking)
     'Referrer-Policy': 'no-referrer', // tender references in addresses are not sent to other sites

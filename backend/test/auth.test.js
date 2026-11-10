@@ -312,3 +312,88 @@ describe('Administrator', () => {
     expect(res.body[0]).toMatchObject({ action: 'login.failed', user: 'person@test.zm' });
   });
 });
+
+describe('Audit S4: sessions end on the server, and passwords can be changed', () => {
+  const bearer = (t) => ({ authorization: `Bearer ${t}` });
+  async function signIn(app, password = PASSWORD) {
+    const res = await login(app, password);
+    expect(res.body.next).toBe('done');
+    return res.body.token;
+  }
+
+  test('signing out ends the session on the server at once', async () => {
+    const app = makeApp({ twoFactor: false });
+    await makeUser();
+    const token = await signIn(app);
+    expect((await request(app).get('/api/protected').set(bearer(token))).status).toBe(200);
+    expect((await request(app).post('/api/auth/logout').set(bearer(token))).status).toBe(204);
+    const after = await request(app).get('/api/protected').set(bearer(token));
+    expect(after.status).toBe(401);
+    expect(after.body.error).toMatch(/session has ended/);
+    expect(await db.auditLog.count({ where: { action: 'logout' } })).toBe(1);
+  });
+
+  test('changing the password needs the current one and the strength rule; other sessions end', async () => {
+    const app = makeApp({ twoFactor: false });
+    await makeUser();
+    const here = await signIn(app);
+    const elsewhere = await signIn(app);
+    const change = (body) => request(app).post('/api/auth/password').set(bearer(here)).send(body);
+    expect((await change({ currentPassword: 'wrong-password-1', newPassword: 'a-new-long-password' })).status).toBe(400);
+    expect((await change({ currentPassword: PASSWORD, newPassword: 'short' })).body.error).toMatch(/at least 10/);
+    expect((await change({ currentPassword: PASSWORD, newPassword: PASSWORD })).body.error).toMatch(/different/);
+    const ok = await change({ currentPassword: PASSWORD, newPassword: 'a-new-long-password' });
+    expect(ok.status).toBe(200);
+    expect((await request(app).get('/api/protected').set(bearer(ok.body.token))).status).toBe(200);
+    expect((await request(app).get('/api/protected').set(bearer(elsewhere))).status).toBe(401);
+    expect((await login(app)).status).toBe(401); // the old password no longer works
+    expect((await login(app, 'a-new-long-password')).status).toBe(200);
+    expect(await db.auditLog.count({ where: { action: 'password.changed' } })).toBe(1);
+  });
+
+  test('suspending a user ends their sessions', async () => {
+    const app = makeApp({ twoFactor: false });
+    const target = await makeUser();
+    const token = await signIn(app);
+    const admin = await signedIn('ADMIN');
+    await request(app).patch(`/api/admin/users/${target.id}`).set('authorization', admin.header).send({ status: 'SUSPENDED' });
+    await db.user.update({ where: { id: target.id }, data: { status: 'ACTIVE' } }); // even if reactivated straight away
+    expect((await request(app).get('/api/protected').set(bearer(token))).status).toBe(401);
+  });
+});
+
+describe('Audit U2: a forgotten password', () => {
+  test('the administrator sets a temporary password; the user must change it before anything else', async () => {
+    const app = makeApp({ twoFactor: false });
+    const target = await makeUser();
+    const before = await (async () => (await login(app)).body.token)();
+    const admin = await signedIn('ADMIN');
+    const set = await request(app).post(`/api/admin/users/${target.id}/temporary-password`).set('authorization', admin.header)
+      .send({ password: 'temporary-pass-1' });
+    expect(set.status).toBe(200);
+    expect(set.body.mustChangePassword).toBe(true);
+    expect((await request(app).get('/api/protected').set('authorization', `Bearer ${before}`)).status).toBe(401);
+
+    const signin = await login(app, 'temporary-pass-1');
+    const token = signin.body.token;
+    expect(signin.body.user.mustChangePassword).toBe(true);
+    const blocked = await request(app).get('/api/protected').set('authorization', `Bearer ${token}`);
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error).toMatch(/temporary password/);
+    expect((await request(app).get('/api/auth/me').set('authorization', `Bearer ${token}`)).status).toBe(200);
+    const changed = await request(app).post('/api/auth/password').set('authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'temporary-pass-1', newPassword: 'my-own-new-password' });
+    expect(changed.body.user.mustChangePassword).toBe(false);
+    expect((await request(app).get('/api/protected').set('authorization', `Bearer ${changed.body.token}`)).status).toBe(200);
+    expect(await db.auditLog.count({ where: { action: 'user.temporary_password' } })).toBe(1);
+  });
+
+  test('a temporary password must meet the strength rule, and not for your own account', async () => {
+    const app = makeApp();
+    const target = await makeUser();
+    const admin = await signedIn('ADMIN');
+    expect((await request(app).post(`/api/admin/users/${target.id}/temporary-password`).set('authorization', admin.header).send({ password: 'short' })).status).toBe(400);
+    expect((await request(app).post(`/api/admin/users/${admin.user.id}/temporary-password`).set('authorization', admin.header).send({ password: 'long-enough-pass' })).status).toBe(400);
+    expect((await request(app).post(`/api/admin/users/${target.id}/temporary-password`).set('authorization', (await signedIn('OFFICER')).header).send({ password: 'long-enough-pass' })).status).toBe(403);
+  });
+});

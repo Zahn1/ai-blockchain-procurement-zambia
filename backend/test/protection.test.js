@@ -21,6 +21,14 @@ describe('Security headers', () => {
     }
   });
 
+  test('a Content-Security-Policy allows only this site\'s own scripts (audit S4)', async () => {
+    const csp = (await request(app()).get('/api/tenders')).headers['content-security-policy'];
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self';");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+  });
+
   test('HSTS is only sent over HTTPS', async () => {
     expect((await request(app()).get('/api/tenders')).headers['strict-transport-security']).toBeUndefined();
   });

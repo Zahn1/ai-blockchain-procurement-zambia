@@ -1,6 +1,6 @@
 // Shared by the front-end tests: a mocked API and rendering the real app at a path.
 import { vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../lib/auth.jsx';
 import App from '../App.jsx';
@@ -21,3 +21,5 @@ export function serve(user, routes) {
 export const submit = (name) => fireEvent.submit(screen.getByRole('button', { name }).closest('form'));
 export const at = (path) => render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
 
+/** Answers the "this cannot be undone" dialog (audit U1) by pressing its confirm button. */
+export const confirmDialog = async (name) => fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));

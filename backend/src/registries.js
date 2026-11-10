@@ -8,11 +8,11 @@ export const zambianDate = (d) => d.toLocaleDateString('en-GB',
   { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lusaka' });
 
 /** Clients for the two registries. Returns null when a record does not exist. */
-export function registryClients({ pacraUrl, zraUrl, fetchImpl = fetch }) {
+export function registryClients({ pacraUrl, zraUrl, fetchImpl = fetch, headers = {} }) {
   async function get(url) {
     let res;
     try {
-      res = await fetchImpl(url, { signal: AbortSignal.timeout(10_000) });
+      res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(10_000) });
     } catch {
       throw new Error('registry unreachable');
     }

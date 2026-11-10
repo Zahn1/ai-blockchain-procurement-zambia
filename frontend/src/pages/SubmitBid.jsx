@@ -5,7 +5,7 @@ import { Download, Lock } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { when } from '../lib/format.js';
-import { BackLink, Button, Card, Details, Field, Hash, Message, PageHeader, Select, Spinner, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
+import { BackLink, Button, Card, Details, Field, Hash, Message, PageHeader, Select, Spinner, fileInputClass, TechnicalDetails, fileTypes, FILE_RULE } from '../components/ui.jsx';
 import { tenderLink } from './Tenders.jsx';
 
 function saveReceipt(receipt) {
@@ -97,8 +97,8 @@ export default function SubmitBid() {
                 </Select>
               </Field>
               {tenderId && !chosen && <Message tone="warning">{tenderId} is not open for bids.</Message>}
-              <Field label="Bid document" id="bid" hint="Your full technical and financial bid, up to 20 MB.">
-                <input id="bid" type="file" required onChange={(e) => setFile(e.target.files[0] ?? null)}
+              <Field label="Bid document" id="bid" hint={`Your full technical and financial bid: ${FILE_RULE}.`}>
+                <input id="bid" type="file" accept={fileTypes} required onChange={(e) => setFile(e.target.files[0] ?? null)}
                   className={fileInputClass} />
               </Field>
               <div className="flex gap-3 rounded-md bg-slate-50 p-4 text-sm text-slate-700">

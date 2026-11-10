@@ -5,7 +5,7 @@ import { Plus, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ROLE_NAMES } from '../lib/format.js';
-import { Badge, Button, Card, Field, Input, Message, PageHeader, Select, Spinner, Table } from '../components/ui.jsx';
+import { Badge, Button, Card, Field, Input, Message, PageHeader, Select, Spinner, Table, useConfirm } from '../components/ui.jsx';
 
 const STAFF_ROLES = ['OFFICER', 'COMMITTEE', 'INSPECTOR', 'REGULATOR', 'ADMIN'];
 const MIN_PASSWORD = 10; // as the back end requires
@@ -55,14 +55,43 @@ function AddUser({ entities, onAdded, onCancel }) {
   );
 }
 
+/** Forgotten password (audit U2): a temporary one, given to the user privately; they must change it at next sign-in. */
+function TemporaryPassword({ target, onDone, onCancel }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try { await api(`/admin/users/${target.id}/temporary-password`, { body: { password } }); onDone(); } catch (err) { setError(err.message); setBusy(false); }
+  }
+  return (
+    <Card title={`Set a temporary password for ${target.name}`} actions={<Button variant="ghost" onClick={onCancel}>Cancel</Button>}
+      description="Their current sessions end. At their next sign-in (still with their authenticator code) they must choose a new password.">
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+        <div className="min-w-[16rem] flex-1">
+          <Field label="Temporary password" id="u-temp" hint={`At least ${MIN_PASSWORD} characters. Give it to the user privately.`}>
+            <Input id="u-temp" type="password" required minLength={MIN_PASSWORD} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+        </div>
+        <Button type="submit" busy={busy}>Set temporary password</Button>
+      </form>
+      {error && <div className="mt-3"><Message tone="error">{error}</Message></div>}
+    </Card>
+  );
+}
+
 export default function AdminUsers() {
   const { user: me } = useAuth();
   const [users, setUsers] = useState(null);
   const [entities, setEntities] = useState([]);
   const [adding, setAdding] = useState(false);
+  const [resetting, setResetting] = useState(null);
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
   const [notice, setNotice] = useState(null);
+  const [confirm, dialog] = useConfirm();
   const load = useCallback(() => api('/admin/users').then(setUsers).catch((e) => setNotice(['error', e.message])), []);
   useEffect(() => { load(); api('/admin/entities').then(setEntities).catch(() => {}); }, [load]);
 
@@ -70,8 +99,14 @@ export default function AdminUsers() {
     setNotice(null);
     try { await api(`/admin/users/${u.id}`, { method: 'PATCH', body }); setNotice(['success', done]); await load(); } catch (err) { setNotice(['error', err.message]); }
   }
+  async function suspend(u) {
+    if (!(await confirm({ title: `Suspend ${u.name}?`, confirmLabel: 'Suspend', tone: 'danger',
+      body: 'They are signed out everywhere at once and can no longer sign in. The suspension is kept in the audit log; an administrator can reactivate the account later.' }))) return;
+    await change(u, { status: 'SUSPENDED' }, `${u.name} is suspended and can no longer sign in.`);
+  }
   async function resetCode(u) {
-    if (!window.confirm(`Reset ${u.name}'s authenticator? They will scan a new QR code at their next sign-in.`)) return;
+    if (!(await confirm({ title: `Reset ${u.name}'s authenticator?`, confirmLabel: 'Reset code',
+      body: 'Their current authenticator app stops working at once. They will scan a new QR code at their next sign-in.' }))) return;
     setNotice(null);
     try { await api(`/admin/users/${u.id}/reset-code`, { method: 'POST' }); setNotice(['success', `${u.name} will set up their authenticator again at their next sign-in.`]); await load(); } catch (err) { setNotice(['error', err.message]); }
   }
@@ -87,6 +122,12 @@ export default function AdminUsers() {
         <div className="mb-6">
           <AddUser entities={entities} onCancel={() => setAdding(false)}
             onAdded={async (u) => { setAdding(false); setNotice(['success', `${u.name} was added as ${ROLE_NAMES[u.role].toLowerCase()}.`]); await load(); }} />
+        </div>
+      )}
+      {resetting && (
+        <div className="mb-6">
+          <TemporaryPassword key={resetting.id} target={resetting} onCancel={() => setResetting(null)}
+            onDone={async () => { setNotice(['success', `${resetting.name} has a temporary password and must change it at their next sign-in.`]); setResetting(null); await load(); }} />
         </div>
       )}
       <Card padded={false}>
@@ -119,9 +160,10 @@ export default function AdminUsers() {
             { key: 'status', label: 'Status', render: (u) => (u.status === 'ACTIVE' ? <Badge tone="success">Active</Badge> : <Badge tone="danger">Suspended</Badge>) },
             { key: 'actions', label: '', align: 'right', render: (u) => u.id !== me.id && (
               <span className="flex justify-end gap-2">
+                <Button variant="ghost" className="min-h-8 px-2 py-1" onClick={() => setResetting(u)}>Temporary password</Button>
                 {u.totpEnabled && <Button variant="ghost" className="min-h-8 px-2 py-1" onClick={() => resetCode(u)}>Reset code</Button>}
                 {u.status === 'ACTIVE'
-                  ? <Button variant="secondary" className="min-h-8 px-3 py-1" onClick={() => change(u, { status: 'SUSPENDED' }, `${u.name} is suspended and can no longer sign in.`)}>Suspend</Button>
+                  ? <Button variant="secondary" className="min-h-8 px-3 py-1" onClick={() => suspend(u)}>Suspend</Button>
                   : <Button variant="secondary" className="min-h-8 px-3 py-1" onClick={() => change(u, { status: 'ACTIVE' }, `${u.name} is active again.`)}>Reactivate</Button>}
               </span>
             ) },
@@ -129,6 +171,7 @@ export default function AdminUsers() {
         )}
       </Card>
       {users && <p className="mt-3 text-xs text-slate-500">{rows.length} of {users.length} users, newest first</p>}
+      {dialog}
     </>
   );
 }

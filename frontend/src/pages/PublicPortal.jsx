@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Download, FileCheck2, Search } from 'lucide-react';
 import { api, download } from '../lib/api.js';
 import { day, kwacha, when } from '../lib/format.js';
-import { Badge, Button, Card, Field, Input, Message, PageHeader, Spinner, Table, fileInputClass, TechnicalDetails } from '../components/ui.jsx';
+import { Badge, Button, Card, Field, Input, Message, PageHeader, Spinner, Table, fileInputClass, TechnicalDetails, fileTypes } from '../components/ui.jsx';
 
 const TABS = [['search', 'Search records'], ['verify', 'Check a document'], ['data', 'Open data']];
 
@@ -115,7 +115,7 @@ function Verify({ initial }) {
               {form.kind === 'certificate' && <Field label="Milestone" id="v-ms"><Input id="v-ms" required value={form.milestoneId} onChange={set('milestoneId')} className="font-mono" placeholder="MS-1" /></Field>}
             </div>
           )}
-          <Field label="File" id="v-file"><input id="v-file" type="file" required onChange={(e) => { setFile(e.target.files[0] ?? null); setResult(null); }} className={fileInputClass} /></Field>
+          <Field label="File" id="v-file"><input id="v-file" type="file" accept={fileTypes} required onChange={(e) => { setFile(e.target.files[0] ?? null); setResult(null); }} className={fileInputClass} /></Field>
           {error && <Message tone="error">{error}</Message>}
           <Button type="submit" busy={busy}><FileCheck2 className="h-4 w-4" aria-hidden /> Check</Button>
         </form>

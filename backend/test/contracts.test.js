@@ -366,3 +366,72 @@ describe('Audit S2: officers act only on their own procuring entity\'s contracts
     expect((await request(app).post('/api/contracts/award').set(as(regulator)).send({ reference: REF })).status).toBe(403);
   });
 });
+
+describe('Audit S9: payments fail closed when the AI risk check is unavailable', () => {
+  test('a certified milestone is held, not paid, and nothing goes to IFMIS', async () => {
+    const { app, ledger, instructions } = makeApp({ async assess() { return null; } });
+    const awardId = await signed(app, ledger);
+    const res = await certify(app, awardId);
+    expect(res.status).toBe(200);
+    expect(res.body.payment).toMatchObject({ status: 'HELD', riskCheck: 'UNAVAILABLE', reason: expect.stringMatching(/Risk check unavailable/) });
+    expect(instructions).toHaveLength(0);
+    expect(ledger.calls.some((c) => c.fn === 'MilestoneContract:RecordPayment')).toBe(false);
+    const m = await db.milestone.findUnique({ where: { awardId_milestoneId: { awardId, milestoneId: 'MS-1' } } });
+    expect(m).toMatchObject({ paymentStatus: 'HELD', paymentNote: expect.stringMatching(/Risk check unavailable/) });
+    expect(await db.auditLog.count({ where: { action: 'payment.held_risk_unavailable' } })).toBe(1);
+  });
+
+  test('the officer retries once the service is back: the contract is scored again and paid', async () => {
+    let up = false;
+    const scored = [];
+    const { app, ledger } = makeApp({ async assess(kind, subject, event) { scored.push([kind, event]); return up ? { score: 10, alert: false } : null; } });
+    const awardId = await signed(app, ledger);
+    await certify(app, awardId);
+    const stillDown = await request(app).post('/api/contracts/pay').set(as(officer)).send({ awardId, milestoneId: 'MS-1' });
+    expect(stillDown.body.status).toBe('HELD');
+    up = true;
+    const retry = await request(app).post('/api/contracts/pay').set(as(officer)).send({ awardId, milestoneId: 'MS-1' });
+    expect(retry.body.status).toBe('PAID');
+    expect(scored.at(-1)).toEqual(['contract', 'PAYMENT_RETRY']);
+  });
+
+  test('a tender whose scoring failed at award is scored before payment', async () => {
+    const scored = [];
+    const { app, ledger } = makeApp({ async assess(kind, subject, event) { scored.push(kind); return { score: 10, alert: false }; } });
+    const awardId = await signed(app, ledger);
+    await db.auditLog.create({ data: { action: 'risk.scoring_failed', detail: { kind: 'tender', subjectId: REF, event: 'TENDER_AWARDED', error: 'timeout' } } });
+    scored.length = 0;
+    const res = await certify(app, awardId);
+    expect(res.body.payment.status).toBe('PAID');
+    expect(scored).toEqual(['contract', 'tender']);
+  });
+});
+
+describe('Audit S5: uploads and request bodies', () => {
+  test('a file type outside the allow-list is refused with 415', async () => {
+    const { app } = makeApp();
+    const award = await request(app).post('/api/contracts/award').set(as(officer)).send({ reference: REF });
+    const res = await request(app).post('/api/contracts/sign').set(as(officer)).field('awardId', award.body.awardId)
+      .field('inspectorId', inspectors[0].user.id).field('milestones', JSON.stringify(schedule))
+      .attach('contract', Buffer.from('MZ'), 'contract.exe');
+    expect(res.status).toBe(415);
+    expect(res.body.error).toMatch(/PDF, DOCX, XLSX, ZIP, TXT/);
+  });
+
+  test('a file over 10 MB is refused with 413', async () => {
+    const { app } = makeApp();
+    const res = await request(app).post('/api/public/verify').field('kind', 'tender').field('reference', REF)
+      .attach('document', Buffer.alloc(10 * 1024 * 1024 + 1), 'big.pdf');
+    expect(res.status).toBe(413);
+    expect(res.body.error).toMatch(/larger than 10 MB/);
+  });
+
+  test('broken JSON is a 400, not a server error, and a huge body is a 413', async () => {
+    const { app } = makeApp();
+    const broken = await request(app).post('/api/auth/login').set('content-type', 'application/json').send('{"email": ');
+    expect(broken.status).toBe(400);
+    expect(broken.body.error).toMatch(/not valid JSON/);
+    const huge = await request(app).post('/api/auth/login').send({ email: 'x'.repeat(200 * 1024) });
+    expect(huge.status).toBe(413);
+  });
+});

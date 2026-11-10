@@ -1,7 +1,7 @@
 // Front end, step 4a: regulators review alerts and see each procurement's history (3.5.7, 3.5.8); reports (3.5.10).
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { at, calls, serve, submit } from './helpers.jsx';
+import { at, calls, serve, submit, confirmDialog } from './helpers.jsx';
 
 const REGULATOR = { id: 'r1', name: 'Natasha Mumba', role: 'REGULATOR' };
 const OFFICER = { id: 'o1', name: 'Mwila Banda', role: 'OFFICER' };
@@ -49,6 +49,7 @@ describe('risk alerts', () => {
     expect(record).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Single bidder in a remote market; prices checked.' } });
     submit('Record decision');
+    await confirmDialog('Record decision');
     expect(await screen.findByText(/Decision recorded. It is now part of the permanent record/)).toBeInTheDocument();
     expect(JSON.parse(calls.find((c) => c.path === '/oversight/alerts/decide').body))
       .toEqual({ alertId: 'A1', subjectId: 'ZPPA/T/A1', decision: 'MONITOR', reason: 'Single bidder in a remote market; prices checked.' });

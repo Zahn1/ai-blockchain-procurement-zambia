@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { History } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { when } from '../lib/format.js';
-import { Badge, Button, Card, Field, Hash, Message, PageHeader, Score, Spinner, Textarea } from '../components/ui.jsx';
+import { Badge, Button, Card, Field, Hash, Message, PageHeader, Score, Spinner, Textarea, useConfirm } from '../components/ui.jsx';
 
 export const historyLink = (reference) => `/oversight/history?ref=${encodeURIComponent(reference)}`;
 const MIN_REASON = 20; // as the back end requires
@@ -30,10 +30,13 @@ function Decide({ alert, onDone }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirm, dialog] = useConfirm();
   if (!options.length) return null;
 
   async function submit(e) {
     e.preventDefault();
+    if (!(await confirm({ title: `Record "${DECISION[decision][0]}" for alert ${alert.id}?`, confirmLabel: 'Record decision',
+      body: 'Your decision and reason are signed in your name and kept in the permanent record.' }))) return;
     setBusy(true);
     setError('');
     try {
@@ -65,6 +68,7 @@ function Decide({ alert, onDone }) {
       </Field>
       {error && <Message tone="error">{error}</Message>}
       <Button type="submit" busy={busy} disabled={!decision || reason.trim().length < MIN_REASON}>Record decision</Button>
+      {dialog}
     </form>
   );
 }

@@ -116,6 +116,8 @@ describe('3.5.3 Tender publication', () => {
     [{ reference: 'a b' }, 'Reference'],
     [{ estValueKwacha: '0' }, 'positive amount'],
     [{ closesInMinutes: '0' }, 'Closing time'],
+    [{ title: 'Pens' }, 'title must be 5–200 characters'],
+    [{ title: 'x'.repeat(201) }, 'title must be 5–200 characters'],
   ])('rejects invalid input %j', async (overrides, message) => {
     const { app, calls } = fakes();
     const res = await publish(app, overrides);

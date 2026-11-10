@@ -23,6 +23,7 @@ import PublicPortal from './pages/PublicPortal.jsx';
 import Register from './pages/Register.jsx';
 import PublicShell from './components/PublicShell.jsx';
 import NotFound from './pages/NotFound.jsx';
+import Account from './pages/Account.jsx';
 import { PrivacyNotice, TermsOfUse } from './pages/Policies.jsx';
 import { NAV } from './nav.js';
 
@@ -34,6 +35,10 @@ const PAGES = { '/tenders': Tenders, '/bids': Bids, '/evaluation': Evaluation, '
 export default function App() {
   const { user, loading } = useAuth();
   if (loading) return <Spinner label="Signing you in…" />;
+  // A temporary password from the administrator must be changed before anything else (audit U2)
+  if (user?.mustChangePassword) {
+    return <PublicShell><div className="mx-auto max-w-5xl px-4 py-8 sm:px-6"><Account forced /></div></PublicShell>;
+  }
   return (
     <Routes>
       {/* Open to everyone (3.5.2 registration, 3.5.9 public portal) */}
@@ -51,6 +56,7 @@ export default function App() {
             return <Route key={to} path={to} element={<Page />} />;
           })}
           <Route path="/tender" element={<TenderDetail />} />
+          <Route path="/account" element={<Account />} />
           {user.role === 'OFFICER' && <Route path="/tenders/new" element={<PublishTender />} />}
           {user.role === 'SUPPLIER' && <Route path="/bids/new" element={<SubmitBid />} />}
           {['OFFICER', 'COMMITTEE'].includes(user.role) && <Route path="/evaluation/tender" element={<EvaluationTender />} />}
