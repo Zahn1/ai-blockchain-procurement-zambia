@@ -51,6 +51,7 @@ function fakeLedger() {
     async evaluate(_identity, fn, ref) {
       if (fn === 'TenderContract:ReadTender') return tenders.get(ref);
       if (fn === 'BidContract:GetBidsForTender') return bids.get(ref);
+      if (fn === 'TenderContract:GetTenderHistory') return [{ txId: 'tx1', timestamp: 'now', tender: tenders.get(ref) }];
       throw new Error(`unexpected ${fn}`);
     },
     closeTender(ref) { tenders.get(ref).closingTime = new Date(Date.now() - 1000).toISOString(); },
@@ -61,13 +62,20 @@ function makeApp({ shamirOpening = false } = {}) {
   const ledger = fakeLedger();
   const files = new Map();
   const bidKeys = new Map();
+  const flaky = new Set(); // CIDs whose next read fails, as when IPFS briefly times out
   const ipfs = {
     async add(bytes) { const cid = `bafy${files.size}x${Date.now()}`; files.set(cid, Buffer.from(bytes)); return cid; },
-    async cat(cid) { return files.get(cid); },
+    async cat(cid) {
+      if (flaky.delete(cid)) throw new Error('IPFS request timed out');
+      return files.get(cid);
+    },
   };
   const keys = {
     async storeBidKey(id, key) { bidKeys.set(id, key); },
-    async loadBidKey(id) { return bidKeys.get(id); },
+    async loadBidKey(id) {
+      if (!bidKeys.has(id)) throw new Error(`no key stored for bid ${id}`);
+      return bidKeys.get(id);
+    },
     async deleteBidKey(id) { bidKeys.delete(id); },
     async sealWithMaster(bytes) { return Buffer.from(bytes).toString('base64'); },
     async unsealWithMaster(text) { return Buffer.from(text, 'base64'); },
@@ -79,7 +87,7 @@ function makeApp({ shamirOpening = false } = {}) {
   };
   const app = createApp({ ledger, ipfs, store: dbStore(db), keys, receiptSigner, db, auth: makeAuth(),
     committeeIdentities: ['committee1', 'committee2', 'committee3'], shamirOpening });
-  return { app, ledger, files, bidKeys };
+  return { app, ledger, files, bidKeys, flaky };
 }
 
 const REF = 'ZPPA/MOH/2026/0501';
@@ -460,5 +468,149 @@ describe('Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on)', () 
     const view = await request(app).get('/api/evaluation').query({ reference: REF }).set(as(members[0]));
     expect(view.body.opening).toEqual({ mode: 'SERVER' });
     expect(view.body.bids.every((b) => b.integrity === 'MATCH')).toBe(true);
+  });
+});
+
+describe('Audit S1: the bid list stays private', () => {
+  const view = (app, who) => {
+    const req = request(app).get('/api/tender').query({ id: REF });
+    return who ? req.set(as(who)) : req;
+  };
+
+  test('before closing, the public and bidders see no bid list and no count; a bidder sees only its own bid', async () => {
+    const { app } = makeApp();
+    await publishAndBid(app);
+    const anon = await view(app);
+    expect(anon.status).toBe(200);
+    expect(anon.body).toMatchObject({ bids: null, bidCount: null, myBid: null });
+    const mine = await view(app, bidders[0]);
+    expect(mine.body).toMatchObject({ bids: null, bidCount: null });
+    expect(mine.body.myBid.supplierRef).toBe(bidders[0].supplier.supplierRef);
+    expect(JSON.stringify(mine.body)).not.toContain(bidders[1].supplier.supplierRef);
+  });
+
+  test('after closing, the public sees only how many bids came in', async () => {
+    const { app, ledger } = makeApp();
+    await publishAndBid(app);
+    ledger.closeTender(REF);
+    const anon = await view(app);
+    expect(anon.body).toMatchObject({ bids: null, bidCount: 3 });
+    for (const b of bidders) expect(JSON.stringify(anon.body)).not.toContain(b.supplier.supplierRef);
+  });
+
+  test('the publishing entity\'s officer, the appointed committee and regulators see the bids; others do not', async () => {
+    const { app } = makeApp();
+    await publishAndBid(app);
+    await request(app).post('/api/evaluation/committee').set(as(officer)).send({ reference: REF, memberIds: members.map((m) => m.user.id) });
+    const regulator = await signedIn('REGULATOR');
+    const outsider = await signedIn('COMMITTEE', { fabricIdentity: 'committee3' });
+    const other = await db.procuringEntity.create({ data: { code: 'MOE', name: 'Ministry of Education' } });
+    const otherOfficer = await signedIn('OFFICER', { entityId: other.id });
+    for (const who of [officer, members[0], regulator]) expect((await view(app, who)).body.bids).toHaveLength(3);
+    for (const who of [outsider, otherOfficer, await signedIn('INSPECTOR'), await signedIn('ADMIN')]) {
+      expect((await view(app, who)).body.bids).toBeNull();
+    }
+  });
+
+  test('an invalid session is refused rather than treated as the public', async () => {
+    const { app } = makeApp();
+    await publishAndBid(app);
+    const res = await request(app).get('/api/tender').query({ id: REF }).set('authorization', 'Bearer not-a-token');
+    expect(res.status).toBe(401);
+  });
+});
+
+describe('Audit S2: officers act only on their own procuring entity\'s tenders', () => {
+  let otherOfficer;
+  beforeEach(async () => {
+    const other = await db.procuringEntity.create({ data: { code: 'MOE', name: 'Ministry of Education' } });
+    otherOfficer = await signedIn('OFFICER', { entityId: other.id });
+  });
+
+  test('another entity\'s officer cannot appoint the committee, view, open bids or read a bid file', async () => {
+    const { app, ledger } = makeApp();
+    await publishAndBid(app);
+    const appoint = await request(app).post('/api/evaluation/committee').set(as(otherOfficer)).send({ reference: REF, memberIds: members.map((m) => m.user.id) });
+    expect(appoint.status).toBe(403);
+    expect(appoint.body.error).toMatch(/another procuring entity/);
+    await request(app).post('/api/evaluation/committee').set(as(officer)).send({ reference: REF, memberIds: members.map((m) => m.user.id) });
+    ledger.closeTender(REF);
+    for (const m of members) await request(app).post('/api/evaluation/approve').set(as(m)).send({ reference: REF });
+    expect((await request(app).post('/api/evaluation/open').set(as(otherOfficer)).send({ reference: REF })).status).toBe(403);
+    expect((await request(app).get('/api/evaluation').query({ reference: REF }).set(as(otherOfficer))).status).toBe(403);
+    const opened = await request(app).post('/api/evaluation/open').set(as(officer)).send({ reference: REF });
+    const bidId = opened.body.results[0].bidId;
+    expect((await request(app).get('/api/evaluation/bid-file').query({ bidId }).set(as(otherOfficer))).status).toBe(403);
+    expect((await request(app).get('/api/evaluation/bid-file').query({ bidId }).set(as(officer))).status).toBe(200);
+  });
+
+  test('the list of tenders to evaluate shows only the officer\'s own entity', async () => {
+    const { app } = makeApp();
+    await publishAndBid(app);
+    expect((await request(app).get('/api/evaluation/tenders').set(as(otherOfficer))).body).toEqual([]);
+    expect((await request(app).get('/api/evaluation/tenders').set(as(officer))).body).toHaveLength(1);
+  });
+
+  test('an officer with no procuring entity cannot act on any tender', async () => {
+    const { app } = makeApp();
+    await publishAndBid(app);
+    const loose = await signedIn('OFFICER', { entityId: null });
+    expect((await request(app).get('/api/evaluation').query({ reference: REF }).set(as(loose))).status).toBe(403);
+  });
+});
+
+describe('Audit C1: only real tampering fails a bid at opening', () => {
+  async function approved(app, ledger) {
+    const ids = await publishAndBid(app);
+    await request(app).post('/api/evaluation/committee').set(as(officer)).send({ reference: REF, memberIds: members.map((m) => m.user.id) });
+    ledger.closeTender(REF);
+    for (const m of members) await request(app).post('/api/evaluation/approve').set(as(m)).send({ reference: REF });
+    return ids;
+  }
+  const open = (app) => request(app).post('/api/evaluation/open').set(as(officer)).send({ reference: REF });
+
+  test('a bid IPFS cannot return just now stays sealed, and opening again opens it', async () => {
+    const { app, ledger, flaky } = makeApp();
+    const ids = await approved(app, ledger);
+    flaky.add((await db.bid.findUnique({ where: { bidId: ids[1] } })).cid);
+    const first = await open(app);
+    expect(first.status).toBe(200);
+    expect(first.body.results.find((r) => r.bidId === ids[1])).toMatchObject({ integrity: null, unreadable: true,
+      reason: expect.stringMatching(/try opening again/) });
+    expect((await db.bid.findUnique({ where: { bidId: ids[1] } })).integrity).toBeNull();
+    expect(await db.auditLog.count({ where: { action: 'bid.open_failed' } })).toBe(1);
+
+    const second = await open(app);
+    expect(second.body.results).toEqual([expect.objectContaining({ bidId: ids[1], integrity: 'MATCH' })]);
+    expect((await db.bid.findMany()).every((b) => b.integrity === 'MATCH')).toBe(true);
+  });
+
+  test('a bid whose key cannot be loaded stays sealed instead of failing', async () => {
+    const { app, ledger, bidKeys } = makeApp();
+    const ids = await approved(app, ledger);
+    const key = bidKeys.get(ids[0]);
+    bidKeys.delete(ids[0]);
+    const first = await open(app);
+    expect(first.body.results.find((r) => r.bidId === ids[0])).toMatchObject({ integrity: null, unreadable: true });
+    bidKeys.set(ids[0], key);
+    expect((await open(app)).body.results).toEqual([expect.objectContaining({ bidId: ids[0], integrity: 'MATCH' })]);
+  });
+
+  test('a decryption tag that does not check out is tampering', async () => {
+    const { app, ledger, bidKeys } = makeApp();
+    const ids = await approved(app, ledger);
+    bidKeys.set(ids[2], Buffer.alloc(32, 7)); // the wrong key: GCM authentication fails
+    const res = await open(app);
+    expect(res.body.results.find((r) => r.bidId === ids[2])).toMatchObject({ integrity: 'MISMATCH', reason: expect.stringMatching(/altered/) });
+  });
+
+  test('if the ledger already recorded an opening, retrying does not submit it again', async () => {
+    const { app, ledger } = makeApp();
+    const ids = await approved(app, ledger);
+    await open(app);
+    await db.bid.update({ where: { bidId: ids[0] }, data: { integrity: null, plainHash: null, openedAt: null } }); // the database write was lost
+    const again = await open(app);
+    expect(again.body.results).toEqual([expect.objectContaining({ bidId: ids[0], integrity: 'MATCH' })]);
+    expect(ledger.calls.filter((c) => c.fn === 'BidContract:OpenBid' && c.args[1] === ids[0])).toHaveLength(1);
   });
 });

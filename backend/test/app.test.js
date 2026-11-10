@@ -67,7 +67,7 @@ function fakes() {
     async getTender(ref) { return records.tenders.find((t) => t.reference === ref) ?? null; },
     async addBid(b) { records.bids.unshift(b); },
   };
-  const keys = { async storeBidKey(id, key) { bidKeys.set(id, key); } };
+  const keys = { async storeBidKey(id, key) { bidKeys.set(id, key); }, async deleteBidKey(id) { bidKeys.delete(id); } };
   const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const cert = selfSigned(privateKey, publicKey);
   const receiptSigner = async () => [privateKey, cert];

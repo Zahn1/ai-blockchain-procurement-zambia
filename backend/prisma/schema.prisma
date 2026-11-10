@@ -297,3 +297,11 @@ model AuditLog {
 
   @@index([createdAt])
 }
+
+/// A sealed bid's AES-256 key, wrapped with the master key (audit C2). Saved before the bid goes to the ledger and
+/// removed if the ledger refuses it; with key splitting it is removed once the key is wrapped for the committee.
+model BidKey {
+  bidId      String   @id
+  wrappedKey String
+  createdAt  DateTime @default(now())
+}

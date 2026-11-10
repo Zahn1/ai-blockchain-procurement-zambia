@@ -12,7 +12,7 @@ export const APP_KEY = 'ab'.repeat(32);
 export const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL } } });
 
 export async function resetDb() {
-  await db.$executeRawUnsafe('TRUNCATE "RiskAlert", "Notification", "AlertDecision", "Milestone", "Contract", "Recommendation", "Score", "CommitteeMember", "Bid", "Tender", "AuditLog", "User", "Supplier", "ProcuringEntity" CASCADE');
+  await db.$executeRawUnsafe('TRUNCATE "BidKey", "RiskAlert", "Notification", "AlertDecision", "Milestone", "Contract", "Recommendation", "Score", "CommitteeMember", "Bid", "Tender", "AuditLog", "User", "Supplier", "ProcuringEntity" CASCADE');
 }
 
 export function makeAuth(now, options = {}) {
@@ -20,6 +20,10 @@ export function makeAuth(now, options = {}) {
 }
 
 let n = 0;
+/** The procuring entity officers belong to unless a test gives another. */
+export const testEntity = () => db.procuringEntity.upsert({ where: { code: 'TESTENT' }, update: {},
+  create: { code: 'TESTENT', name: 'Test Procuring Entity' } });
+
 /** A verified supplier company (keyed to its PACRA number), as registration would create it. */
 export async function verifiedSupplier(overrides = {}) {
   n += 1;
@@ -34,10 +38,12 @@ export async function verifiedSupplier(overrides = {}) {
 /** A user who has finished authenticator set-up, plus a session token for them. Bidders get a verified company. */
 export async function signedIn(role, extra = {}) {
   const supplier = role === 'SUPPLIER' && !extra.supplierId ? await verifiedSupplier() : null;
+  // Officers belong to a procuring entity (S2); tests that need a second entity pass their own entityId
+  const entityId = role === 'OFFICER' && !('entityId' in extra) ? (await testEntity()).id : undefined;
   n += 1;
   const user = await db.user.create({ data: {
     email: `${role.toLowerCase()}${n}@test.zm`, name: `${role} ${n}`, role, passwordHash: 'unused',
-    totpEnabled: true, supplierId: supplier?.pacraNumber ?? null, ...extra,
+    totpEnabled: true, supplierId: supplier?.pacraNumber ?? null, ...(entityId ? { entityId } : {}), ...extra,
   } });
   const token = jwt.sign({ sub: user.id, purpose: 'session', role }, JWT_SECRET, { expiresIn: '1h' });
   return { user, supplier, token, header: `Bearer ${token}` };

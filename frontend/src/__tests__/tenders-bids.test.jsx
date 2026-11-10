@@ -69,6 +69,17 @@ describe('officer', () => {
     expect(await screen.findByText(/The permanent record refused this tender: tender ZPPA\/T\/1 already exists/)).toBeInTheDocument();
   });
 
+  test('sees the list of sealed bids on its own tender', async () => {
+    serve(OFFICER, { [`GET /tender?id=${encodeURIComponent('ZPPA/T/1')}`]: [200, { tender: ledgerTender,
+      history: [{ txId: 'tx1', timestamp: past, tender: ledgerTender }], bidCount: 1, myBid: null,
+      bids: [{ id: 'BID-9', supplierRef: 'SUP-AAA111', submittedAt: past, cipherHash: '12'.repeat(32), opened: false }],
+      offChain: { title: 'Solar panels', cid: 'bafy', txId: 'tx1' } }] });
+    at('/tender?id=ZPPA%2FT%2F1');
+    expect(await screen.findByText('Sealed bids (1)')).toBeInTheDocument();
+    expect(screen.getByText('SUP-AAA111')).toBeInTheDocument();
+    expect(screen.getByText('Sealed')).toBeInTheDocument();
+  });
+
   test('cannot reach the bid form', async () => {
     serve(OFFICER, { 'GET /dashboard': [200, { figures: {} }], 'GET /tenders': [200, []] });
     at('/bids/new');
@@ -103,15 +114,26 @@ describe('bidder', () => {
     expect(calls.find((c) => c.path === '/bids').body.get('tenderId')).toBe('ZPPA/T/1');
   });
 
-  test('is not offered a second bid on a tender already bid on', async () => {
+  test('is not offered a second bid on a tender already bid on, and sees only its own bid', async () => {
     serve(BIDDER, { [`GET /tender?id=${encodeURIComponent('ZPPA/T/1')}`]: [200, { tender: ledgerTender,
-      history: [{ txId: 'tx1', timestamp: past, tender: ledgerTender }],
-      bids: [{ id: 'BID-9', supplierRef: 'SUP-AAA111', submittedAt: past, cipherHash: '12'.repeat(32), opened: false }],
+      history: [{ txId: 'tx1', timestamp: past, tender: ledgerTender }], bids: null, bidCount: null,
+      myBid: { id: 'BID-9', supplierRef: 'SUP-AAA111', submittedAt: past, cipherHash: '12'.repeat(32), opened: false },
       offChain: { title: 'Solar panels', cid: 'bafy', txId: 'tx1' } }] });
     at('/tender?id=ZPPA%2FT%2F1');
-    expect(await screen.findByText('(yours)')).toBeInTheDocument();
+    expect(await screen.findByText(/Bids stay sealed and private until the closing time/)).toBeInTheDocument();
+    expect(screen.getByText('BID-9')).toBeInTheDocument();
+    expect(screen.getByText(/It is still sealed/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Submit a sealed bid/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Sealed')).toBeInTheDocument();
+    expect(screen.queryByText('Bidder code')).not.toBeInTheDocument();
     expect(screen.getByText('0 of 2')).toBeInTheDocument();
+  });
+
+  test('after closing, sees only how many bids came in (audit S1)', async () => {
+    const closed = { ...ledgerTender, closingTime: past };
+    serve(BIDDER, { [`GET /tender?id=${encodeURIComponent('ZPPA/T/1')}`]: [200, { tender: closed,
+      history: [{ txId: 'tx1', timestamp: past, tender: closed }], bids: null, bidCount: 3, myBid: null,
+      offChain: { title: 'Solar panels', cid: 'bafy', txId: 'tx1' } }] });
+    at('/tender?id=ZPPA%2FT%2F1');
+    expect(await screen.findByText('3 bids were received.')).toBeInTheDocument();
   });
 });

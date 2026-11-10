@@ -162,8 +162,10 @@ check(section, 'Only the encrypted file\'s hash is on the ledger, not the bid', 
   const forged = await post('/api/receipts/verify', null, { ...bids.alpha, submittedAt: '2026-01-01T00:00:00Z' });
   check(section, 'A receipt with a changed time fails the check', forged.data.valid === false);
   expect(section, 'The same company cannot bid twice', await upload('/api/bids', tok.alpha, { tenderId: REF }, 'bid', bidFile('alpha', 1)), 409);
-  const sealed = await get(`/api/tender?id=${encodeURIComponent(REF)}`);
+  const sealed = await get(`/api/tender?id=${encodeURIComponent(REF)}`, tok.officer);
   check(section, 'Bids stay sealed before closing', sealed.data.bids.every((b) => !b.opened), `${sealed.data.bids.length} sealed`);
+  const outside = await get(`/api/tender?id=${encodeURIComponent(REF)}`);
+  check(section, 'The public sees no bid list or bidder codes before closing', outside.data.bids === null && outside.data.bidCount === null);
 }
 
 // 3.5.5 Opening and evaluation -----------------------------------------------------------------------------------

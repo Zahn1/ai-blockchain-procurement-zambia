@@ -53,10 +53,10 @@ export default function TenderDetail() {
   if (error) return <>{back}<Message tone="error" title="Tender not found">{error}</Message></>;
   if (!data) return <Spinner />;
 
-  const { tender: t, history, bids, offChain } = data;
+  const { tender: t, history, bids, bidCount, myBid, offChain } = data;
   const [stage, tone] = tenderStage(t.closingTime, t);
   const open = stage === 'Open for bids';
-  const mine = (b) => user.supplierRef && b.supplierRef === user.supplierRef;
+  const mine = (b) => myBid && b.id === myBid.id;
 
   return (
     <>
@@ -65,7 +65,7 @@ export default function TenderDetail() {
         description={<Badge tone={tone}>{stage}</Badge>}
         actions={<>
           {offChain?.cid && <Button variant="secondary" onClick={() => window.open(`/api/ipfs/${offChain.cid}`, '_blank', 'noopener')}><Download className="h-4 w-4" aria-hidden /> Tender document</Button>}
-          {open && user.role === 'SUPPLIER' && !bids.some(mine) && <ButtonLink to={`/bids/new?tender=${encodeURIComponent(t.id)}`}><Send className="h-4 w-4" aria-hidden /> Submit a sealed bid</ButtonLink>}
+          {open && user.role === 'SUPPLIER' && !myBid && <ButtonLink to={`/bids/new?tender=${encodeURIComponent(t.id)}`}><Send className="h-4 w-4" aria-hidden /> Submit a sealed bid</ButtonLink>}
         </>} />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -85,6 +85,7 @@ export default function TenderDetail() {
             ]} />
           </Card>
 
+          {bids ? (
           <Card title={`Sealed bids (${bids.length})`} description="Each bid is locked (encrypted) when it arrives. Nobody can read it until the committee opens the bids." padded={false}>
             <Table rows={bids} rowKey={(b) => b.id} empty={open ? 'No bids yet.' : 'No bids were received.'} columns={[
               { key: 'id', label: 'Bid', mono: true, render: (b) => <>{b.id}{mine(b) && <span className="ml-2 font-sans text-slate-500">(yours)</span>}</> },
@@ -94,6 +95,18 @@ export default function TenderDetail() {
               { key: 'opened', label: 'Status', render: (b) => (b.opened ? <Badge tone="info">Opened</Badge> : <Badge>Sealed</Badge>) },
             ]} />
           </Card>
+          ) : (
+          <Card title="Sealed bids" description="Who has bid stays private. Only the evaluation committee and the people overseeing this tender see the list.">
+            <p className="text-sm text-slate-700">
+              {bidCount == null ? 'Bids stay sealed and private until the closing time.' : `${bidCount} bid${bidCount === 1 ? ' was' : 's were'} received.`}
+            </p>
+            {myBid && (
+              <p className="mt-3 text-sm text-slate-700">
+                Your bid <span className="font-mono">{myBid.id}</span> was received {when(myBid.submittedAt)}. {myBid.opened ? 'It has been opened.' : 'It is still sealed.'}
+              </p>
+            )}
+          </Card>
+          )}
 
           <Card title="Version history" description="Every change to this tender is kept. Earlier versions can never be altered or deleted." padded={false}>
             <Table rows={[...history].reverse()} rowKey={(h) => h.txId} columns={[

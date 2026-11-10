@@ -29,13 +29,14 @@ export function publicRoutes({ db, ledger, officerIdentity, publisherName = 'ZPP
   r.get('/public/search', wrap(async (req, res) => {
     const q = String(req.query.q ?? '').trim();
     const like = q ? { contains: q, mode: 'insensitive' } : undefined;
-    // A company matches the contracts and payments it was awarded, not every tender it bid on
+    // A company matches the contracts and payments it was awarded, not every tender it bid on. Bidder codes are not
+    // searchable: matching them to a company name would unmask that company's sealed bids elsewhere (audit S1).
     const refs = q ? (await db.supplier.findMany({ where: { companyName: like } })).map((x) => x.supplierRef) : [];
     const [tenders, contracts, payments] = await Promise.all([
       db.tender.findMany({ where: q ? { OR: [{ reference: like }, { title: like }] } : {}, orderBy: { createdAt: 'desc' }, take: 50,
         include: { publishedBy: { include: { entity: true } }, contract: true } }),
       db.contract.findMany({ where: q ? { OR: [{ awardId: like }, { tenderRef: like }, { tender: { title: like } },
-        { supplierRef: like }, { supplierRef: { in: refs } }] } : {},
+        { supplierRef: { in: refs } }] } : {},
       orderBy: { createdAt: 'desc' }, take: 50, include: { tender: true, milestones: true } }),
       db.milestone.findMany({ where: { paymentStatus: 'PAID', ...(q ? { OR: [{ ifmisRef: like }, { awardId: like },
         { contract: { tenderRef: like } }, { contract: { tender: { title: like } } }, { contract: { supplierRef: { in: refs } } }] } : {}) },

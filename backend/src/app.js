@@ -84,8 +84,21 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
     res.json(await store.listTenders());
   }));
 
+  // Sign-in is optional here: a session, if sent, must be valid; without one the caller is the public.
+  const optionalAuth = (req, res, next) => (req.headers.authorization ? auth.requireAuth(req, res, next) : next());
+
+  /** Who sees the list of bids on a tender (audit S1): its own entity's officers, its committee and regulators. */
+  function seesBids(user, row) {
+    if (user?.role === 'REGULATOR') return true;
+    if (user?.role === 'OFFICER') return !!row && !!user.entityId && row.publishedBy?.entityId === user.entityId;
+    if (user?.role === 'COMMITTEE') return !!row?.committee.some((m) => m.userId === user.id);
+    return false;
+  }
+
   // Ledger view of one tender, with its full version history. IDs contain slashes, so they go in the query string.
-  app.get('/api/tender', wrap(async (req, res) => {
+  // Bids stay private: the public and bidders see no bid list (bidder codes would identify companies), only a count
+  // once bidding has closed, and a bidder sees its own bid.
+  app.get('/api/tender', optionalAuth, wrap(async (req, res) => {
     const id = req.query.id;
     if (!ID.test(id ?? '')) return bad(res, 'Give a valid tender reference.');
     const [tender, history, bids] = await Promise.all([
@@ -93,7 +106,12 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
       ledger.evaluate(actors.officer, 'TenderContract:GetTenderHistory', id),
       ledger.evaluate(actors.officer, 'BidContract:GetBidsForTender', id),
     ]);
-    res.json({ tender, history, bids, offChain: await store.getTender(id) });
+    const row = req.user ? await db.tender.findUnique({ where: { reference: id }, include: { publishedBy: true, committee: true } }) : null;
+    const full = seesBids(req.user, row);
+    const closed = Date.now() >= new Date(tender.closingTime).getTime();
+    const ref = req.user?.role === 'SUPPLIER' ? req.user.supplier?.supplierRef : null;
+    res.json({ tender, history, bids: full ? bids : null, bidCount: full || closed ? bids.length : null,
+      myBid: ref ? bids.find((b) => b.supplierRef === ref) ?? null : null, offChain: await store.getTender(id) });
   }));
 
   // 3.5.3: check a document against the hashes recorded on the ledger for a tender.
@@ -123,8 +141,16 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
     const cipherHash = sha256(sealed);
     const bidId = `BID-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const cid = await ipfs.add(sealed, `${bidId}.enc`);
-    const tx = await ledger.submit(actors.gateway, 'BidContract:SubmitBid', tenderId, bidId, supplierRef, cipherHash);
-    await keys.storeBidKey(bidId, key); // only once the ledger has accepted the bid
+    // The key is saved before the ledger submission, so a crash after the ledger accepts the bid cannot leave a bid
+    // nobody can open (audit C2); if the ledger refuses the bid, the key is removed again.
+    await keys.storeBidKey(bidId, key);
+    let tx;
+    try {
+      tx = await ledger.submit(actors.gateway, 'BidContract:SubmitBid', tenderId, bidId, supplierRef, cipherHash);
+    } catch (err) {
+      await keys.deleteBidKey(bidId);
+      throw err;
+    }
 
     const receipt = sign({ bidId, tenderId, supplierRef, cipherHash, cid,
       submittedAt: tx.result.submittedAt, txId: tx.txId, block: tx.block }, ...(await receiptSigner()));

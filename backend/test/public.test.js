@@ -101,6 +101,13 @@ describe('Search without signing in', () => {
     expect(res.body.payments).toEqual([]);
   });
 
+  test('a bidder code is not searchable and is never returned (audit S1)', async () => {
+    const res = await request(app).get('/api/public/search').query({ q: 'SUP-ALPHA1' });
+    expect(res.body.contracts).toEqual([]);
+    expect(res.body.payments).toEqual([]);
+    expect(JSON.stringify((await request(app).get('/api/public/search')).body)).not.toContain('SUP-ALPHA1');
+  });
+
   test('shows no personal data', async () => {
     expectNoPersonalData(JSON.stringify((await request(app).get('/api/public/search')).body));
   });

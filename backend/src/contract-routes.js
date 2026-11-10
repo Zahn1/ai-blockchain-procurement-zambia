@@ -7,6 +7,7 @@ import express from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import { AuthError } from './auth.js';
+import { requireOwnEntity, ownEntityTenders } from './access.js';
 import { sha256 } from './sealed.js';
 import { endOfDayInZambia } from './registries.js';
 
@@ -38,7 +39,7 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
   const officer = [auth.requireAuth, auth.requireRole('OFFICER')];
   const inspector = [auth.requireAuth, auth.requireRole('INSPECTOR')];
   const staff = [auth.requireAuth, auth.requireRole('OFFICER', 'INSPECTOR')];
-  const include = { tender: true, inspector: true, milestones: { include: { certifiedBy: true } } };
+  const include = { tender: { include: { publishedBy: true } }, inspector: true, milestones: { include: { certifiedBy: true } } };
 
   async function loadContract(awardId) {
     const c = await db.contract.findUnique({ where: { awardId: String(awardId ?? '') }, include });
@@ -46,7 +47,9 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
     return c;
   }
 
+  // Officers: only their own procuring entity's contracts (S2). Inspectors: only the contracts they inspect.
   function mayView(user, c) {
+    requireOwnEntity(user, c.tender);
     if (user.role === 'INSPECTOR' && c.inspectorId !== user.id) throw fail(403, 'You are not the inspector for this contract.');
   }
 
@@ -84,8 +87,8 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
   }
 
   // Tenders with a committee recommendation and no contract yet
-  r.get('/contracts/awardable', officer, wrap(async (_req, res) => {
-    const tenders = await db.tender.findMany({ where: { recommendation: { isNot: null }, contract: null },
+  r.get('/contracts/awardable', officer, wrap(async (req, res) => {
+    const tenders = await db.tender.findMany({ where: { recommendation: { isNot: null }, contract: null, ...ownEntityTenders(req.user) },
       include: { recommendation: true }, orderBy: { createdAt: 'desc' } });
     res.json(tenders.map((t) => ({ reference: t.reference, title: t.title, bidId: t.recommendation.bidId })));
   }));
@@ -98,8 +101,9 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
   // Award the tender to the committee's recommended bid, with the evaluation report hash (3.5.5) on the ledger
   r.post('/contracts/award', officer, wrap(async (req, res) => {
     const tender = await db.tender.findUnique({ where: { reference: String(req.body.reference ?? '') },
-      include: { recommendation: true, contract: true } });
+      include: { recommendation: true, contract: true, publishedBy: true } });
     if (!tender) throw fail(404, 'Tender not found.');
+    requireOwnEntity(req.user, tender);
     if (!tender.recommendation) throw fail(409, 'The evaluation committee has not made its recommendation yet.');
     if (tender.contract) throw fail(409, 'This tender has already been awarded.');
     const bid = await db.bid.findUnique({ where: { bidId: tender.recommendation.bidId } });
@@ -123,6 +127,7 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
   // Sign the contract: its hash, its milestones (amounts and due dates: the payment schedule), and its inspector
   r.post('/contracts/sign', officer, upload.single('contract'), wrap(async (req, res) => {
     const c = await loadContract(req.body.awardId);
+    mayView(req.user, c);
     if (c.status !== 'AWARDED') throw fail(409, 'This contract is already signed.');
     if (!req.file) throw fail(400, 'Attach the signed contract document.');
     if (now() < c.standstillEnds) throw fail(409, `The standstill period runs until ${c.standstillEnds.toISOString()}.`);
@@ -162,7 +167,7 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
   }));
 
   r.get('/contracts', staff, wrap(async (req, res) => {
-    const where = req.user.role === 'INSPECTOR' ? { inspectorId: req.user.id } : {};
+    const where = req.user.role === 'INSPECTOR' ? { inspectorId: req.user.id } : { tender: ownEntityTenders(req.user) };
     const list = await db.contract.findMany({ where, include, orderBy: { createdAt: 'desc' } });
     res.json(list.map(contractView));
   }));
@@ -217,6 +222,7 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
   // Try a held payment again, e.g. after a regulator clears the alert or decides to monitor it
   r.post('/contracts/pay', officer, wrap(async (req, res) => {
     const c = await loadContract(req.body.awardId);
+    mayView(req.user, c);
     const m = c.milestones.find((x) => x.milestoneId === req.body.milestoneId);
     if (!m) throw fail(404, 'Milestone not found.');
     if (!m.certifyTxId) throw fail(409, 'An inspector has not certified this milestone yet.');

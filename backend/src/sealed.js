@@ -1,7 +1,7 @@
 // Sealed bids: AES-256-GCM encryption, SHA-256 hashing and storage of the per-bid keys.
 //
 // Each bid gets its own random 256-bit key. The key is itself encrypted ("wrapped") with a master key and kept
-// off-chain until opening. By default one master key is held by the back end; with SHAMIR_OPENING on, bid keys are
+// off-chain (in PostgreSQL) until opening. By default one master key is held by the back end; with SHAMIR_OPENING on, bid keys are
 // wrapped for the committee instead and no single party can open a bid (shamir.js, FR-BID-07).
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -45,37 +45,52 @@ async function masterKey() {
   }
 }
 
-const keysFile = () => path.join(config.dataDir, 'bid-keys.json');
+const legacyKeysFile = () => path.join(config.dataDir, 'bid-keys.json');
 
-async function readKeys() {
-  try {
-    return JSON.parse(await fs.readFile(keysFile(), 'utf8'));
-  } catch {
-    return {};
-  }
-}
+/**
+ * Where the wrapped bid keys are kept: one PostgreSQL row per bid (BidKey, unique on the bid ID), so two bids at the
+ * same moment cannot overwrite each other's key (audit C2). Each key is wrapped with the master key.
+ */
+export function bidKeyStore(db) {
+  return {
+    /** Stores a bid's key, wrapped with the master key. Called before the bid goes to the ledger. */
+    async storeBidKey(bidId, key) {
+      const wrappedKey = encrypt(key, await masterKey()).toString('base64');
+      await db.bidKey.upsert({ where: { bidId }, create: { bidId, wrappedKey }, update: { wrappedKey } });
+    },
 
-/** Stores a bid's key, wrapped with the master key. */
-export async function storeBidKey(bidId, key) {
-  const keys = await readKeys();
-  keys[bidId] = encrypt(key, await masterKey()).toString('base64');
-  await fs.mkdir(config.dataDir, { recursive: true });
-  await fs.writeFile(keysFile(), JSON.stringify(keys, null, 2), { mode: 0o600 });
-}
+    /** Returns a bid's key (needed only at opening). */
+    async loadBidKey(bidId) {
+      const row = await db.bidKey.findUnique({ where: { bidId } });
+      if (!row) throw new Error(`no key stored for bid ${bidId}`);
+      return decrypt(Buffer.from(row.wrappedKey, 'base64'), await masterKey());
+    },
 
-/** Returns a bid's key (needed only at opening). */
-export async function loadBidKey(bidId) {
-  const wrapped = (await readKeys())[bidId];
-  if (!wrapped) throw new Error(`no key stored for bid ${bidId}`);
-  return decrypt(Buffer.from(wrapped, 'base64'), await masterKey());
-}
+    /** Removes a bid's master-wrapped key: the ledger refused the bid, or it is wrapped for the committee instead (FR-BID-07). */
+    async deleteBidKey(bidId) {
+      await db.bidKey.deleteMany({ where: { bidId } });
+    },
 
-/** Removes a bid's master-wrapped key, e.g. once it is wrapped for the committee's shares instead (FR-BID-07). */
-export async function deleteBidKey(bidId) {
-  const keys = await readKeys();
-  if (!(bidId in keys)) return;
-  delete keys[bidId];
-  await fs.writeFile(keysFile(), JSON.stringify(keys, null, 2), { mode: 0o600 });
+    sealWithMaster,
+    unsealWithMaster,
+
+    /**
+     * One-off import of the keys kept in data/bid-keys.json before C2. Keys already in the database are left alone.
+     * The file is then renamed (not deleted) to bid-keys.imported.json. Returns how many keys were imported.
+     */
+    async importLegacyKeys(file = legacyKeysFile()) {
+      let keys;
+      try {
+        keys = JSON.parse(await fs.readFile(file, 'utf8'));
+      } catch {
+        return 0; // nothing to import
+      }
+      const rows = Object.keys(keys).sort().map((bidId) => ({ bidId, wrappedKey: keys[bidId] }));
+      const { count } = rows.length ? await db.bidKey.createMany({ data: rows, skipDuplicates: true }) : { count: 0 };
+      await fs.rename(file, file.replace(/\.json$/, '.imported.json'));
+      return count;
+    },
+  };
 }
 
 /** Seals a small secret (e.g. a key share waiting to be collected) with the master key, as base64. */

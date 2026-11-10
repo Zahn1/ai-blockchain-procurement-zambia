@@ -2,8 +2,8 @@
 // SHAMIR_OPENING=on. Writes docs/phase6/shamir-live.md. Run from backend/: node system-test/shamir-live.mjs
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { generate } from 'otplib';
-import { config } from '../src/config.js';
 
 const API = 'http://localhost:3000';
 const live = new URL('../data/live/', import.meta.url);
@@ -33,9 +33,9 @@ async function signIn(email) {
   const s = await call('POST', '/api/auth/code', null, { stepToken: l.data.stepToken, code: await generate({ secret: secrets[email] }) });
   return s.data;
 }
-const bidKeysOnServer = () => {
-  try { return JSON.parse(fs.readFileSync(`${config.dataDir}/bid-keys.json`, 'utf8')); } catch { return {}; }
-};
+// The bid IDs whose master-wrapped key the back end holds (the BidKey table, audit C2)
+const bidKeysOnServer = () => Object.fromEntries(execFileSync('docker', ['exec', 'procurement-postgres-1', 'psql', '-U', 'procurement',
+  '-d', 'procurement', '-tAc', 'select "bidId" from "BidKey"']).toString().split('\n').filter(Boolean).map((id) => [id, true]));
 
 const results = [];
 const check = (step, ok, detail = '') => { results.push([step, ok, detail]); console.log(`${ok ? 'PASS' : 'FAIL'}  ${step}${detail ? ` — ${detail}` : ''}`); };
@@ -60,7 +60,7 @@ check('Before the split, the back end holds both bid keys', Object.keys(bidKeysO
 
 const appointed = await call('POST', '/api/evaluation/committee', t.officer, { reference: REF, memberIds: [u.m1.user.id, u.m2.user.id] });
 check('Appointing the committee splits the opening key', appointed.data.keySplit?.threshold === 2 && appointed.data.keySplit?.shares === 2, JSON.stringify(appointed.data.keySplit));
-check('The back end no longer holds the bid keys', Object.keys(bidKeysOnServer()).every((k) => !Object.values(bids).includes(k)), 'removed from data/bid-keys.json');
+check('The back end no longer holds the bid keys', Object.keys(bidKeysOnServer()).every((k) => !Object.values(bids).includes(k)), 'removed from the BidKey table');
 check('The committee can no longer be changed', (await call('POST', '/api/evaluation/committee', t.officer, { reference: REF, memberIds: [u.m1.user.id, u.m2.user.id] })).status === 409);
 
 const share1 = (await call('GET', `/api/evaluation/share?reference=${encodeURIComponent(REF)}`, t.m1)).data.share;

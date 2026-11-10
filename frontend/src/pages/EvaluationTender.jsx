@@ -196,7 +196,8 @@ function Bids({ ev, reload }) {
         {(error || done) && (
           <div className="border-b border-slate-200 p-4">
             {error && <Message tone="error">{error}</Message>}
-            {done?.results && <Message tone={done.results.some((r) => r.integrity !== 'MATCH') ? 'warning' : 'success'} title="Bids opened">
+            {done?.results && <Message tone={done.results.some((r) => r.integrity !== 'MATCH') ? 'warning' : 'success'}
+              title={done.results.some((r) => r.unreadable) ? 'Some bids could not be read yet' : 'Bids opened'}>
               {done.results.map((r) => <div key={r.bidId}>{r.bidId}: {r.integrity === 'MATCH' ? 'opened, and it is exactly as submitted' : r.reason}</div>)}
             </Message>}
           </div>

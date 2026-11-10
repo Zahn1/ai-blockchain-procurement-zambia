@@ -5,6 +5,7 @@
 //   - a written justification is required when the committee departs from the recommended award
 import express from 'express';
 import { AuthError } from './auth.js';
+import { requireOwnEntity, ownEntityTenders } from './access.js';
 import { sha256, decrypt } from './sealed.js';
 import { rankBids, reportHash, MIN_JUSTIFICATION } from './evaluation.js';
 import { tenderKeyPair, wrapKey, unwrapKey, splitKey, parseShare, shareHash, combineShares } from './shamir.js';
@@ -23,14 +24,14 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
 
   async function loadTender(reference) {
     const tender = await db.tender.findUnique({ where: { reference: String(reference ?? '') },
-      include: { committee: { include: { user: true } }, recommendation: true } });
+      include: { committee: { include: { user: true } }, recommendation: true, publishedBy: true } });
     if (!tender) throw fail(404, 'Tender not found.');
     return tender;
   }
 
-  /** Officers of the publishing side, and the members appointed to this tender. */
+  /** Officers of the publishing entity, and the members appointed to this tender. */
   function mayView(user, tender) {
-    if (user.role === 'OFFICER') return;
+    if (user.role === 'OFFICER') return requireOwnEntity(user, tender);
     if (!tender.committee.some((m) => m.userId === user.id)) throw fail(403, 'You are not on the evaluation committee for this tender.');
   }
 
@@ -57,6 +58,7 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
   // The officer appoints the committee, before any member has approved opening
   r.post('/evaluation/committee', officer, wrap(async (req, res) => {
     const tender = await loadTender(req.body.reference);
+    requireOwnEntity(req.user, tender);
     if (tender.committee.some((m) => m.approvedAt)) throw fail(409, 'Members have already approved opening; the committee can no longer change.');
     if (tender.openingMode === 'SHAMIR') throw fail(409, 'The opening key is already split among this committee, so it can no longer change.');
     const ids = [...new Set(req.body.memberIds ?? [])];
@@ -125,10 +127,10 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
     res.json({ provided: tender.committee.filter((x) => x.sharePending || x.userId === req.user.id).length, needed: quorum });
   }));
 
-  // The tenders to evaluate: every tender for an officer, only those a member is appointed to for the committee
+  // The tenders to evaluate: the officer's own entity's tenders, only those a member is appointed to for the committee
   r.get('/evaluation/tenders', staff, wrap(async (req, res) => {
     const mine = req.user.role === 'COMMITTEE';
-    const tenders = await db.tender.findMany({ where: mine ? { committee: { some: { userId: req.user.id } } } : {},
+    const tenders = await db.tender.findMany({ where: mine ? { committee: { some: { userId: req.user.id } } } : ownEntityTenders(req.user),
       include: { committee: true, recommendation: true, contract: true, bids: true }, orderBy: { closingTime: 'desc' } });
     res.json(tenders.map((t) => ({
       reference: t.reference, title: t.title, closingTime: t.closingTime, closed: now() >= t.closingTime,
@@ -224,21 +226,35 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
     const ledgerBids = await ledger.evaluate(officerIdentity, 'BidContract:GetBidsForTender', tender.reference);
     const bids = await db.bid.findMany({ where: { tenderRef: tender.reference, integrity: null } });
     const results = [];
+    let unreadable = 0;
     for (const bid of bids) {
       const recorded = ledgerBids.find((lb) => lb.id === bid.bidId);
+      // Only proof of tampering fails a bid for good: no ledger record, a file that does not match the ledger hash, or
+      // a decryption tag that does not check out. Anything else (IPFS or the key store briefly unreachable) leaves the
+      // bid sealed so opening can simply be tried again (audit C1).
       let plain = null;
       let reason = null;
+      let sealed;
+      let key;
       try {
-        const sealed = await ipfs.cat(bid.cid);
-        if (!recorded) reason = 'The bid is not on the ledger.';
-        else if (sha256(sealed) !== recorded.cipherHash) reason = 'The stored file does not match the hash recorded on the ledger.';
-        else {
-          const key = await keyFor(bid);
+        sealed = await ipfs.cat(bid.cid);
+        if (!sealed) throw new Error('the stored file was not found');
+        if (recorded) key = await keyFor(bid);
+      } catch (err) {
+        unreadable += 1;
+        const note = 'This bid could not be read just now. It is still sealed; try opening again.';
+        await auth.audit(req.user.id, 'bid.open_failed', { bidId: bid.bidId, error: err.message }, req.ip);
+        results.push({ bidId: bid.bidId, supplierRef: bid.supplierRef, integrity: null, unreadable: true, reason: note });
+        continue;
+      }
+      if (!recorded) reason = 'The bid is not on the ledger.';
+      else if (sha256(sealed) !== recorded.cipherHash) reason = 'The stored file does not match the hash recorded on the ledger.';
+      else {
+        try {
           plain = decrypt(sealed, key); // GCM also detects tampering
-          if (openingKey) await keys.storeBidKey(bid.bidId, key); // opened: the committee may now read it
+        } catch {
+          reason = 'The stored file could not be decrypted: it has been altered.';
         }
-      } catch {
-        reason = reason ?? 'The stored file could not be decrypted: it has been altered or its key is missing.';
       }
       if (!plain) {
         await db.bid.update({ where: { bidId: bid.bidId }, data: { integrity: 'MISMATCH' } });
@@ -246,15 +262,19 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
         results.push({ bidId: bid.bidId, supplierRef: bid.supplierRef, integrity: 'MISMATCH', reason });
         continue;
       }
+      if (openingKey) await keys.storeBidKey(bid.bidId, key); // opened: the committee may now read it
       const plainHash = sha256(plain);
-      const tx = await ledger.submit(identityOf(req.user), 'BidContract:OpenBid', tender.reference, bid.bidId, plainHash);
+      // Safe to repeat: if an earlier attempt already recorded this opening on the ledger, it is not submitted again
+      const tx = recorded.opened && recorded.plainHash === plainHash ? { txId: null }
+        : await ledger.submit(identityOf(req.user), 'BidContract:OpenBid', tender.reference, bid.bidId, plainHash);
       await db.bid.update({ where: { bidId: bid.bidId }, data: { integrity: 'MATCH', plainHash, openedAt: now() } });
       await auth.audit(req.user.id, 'bid.opened', { bidId: bid.bidId, txId: tx.txId }, req.ip);
       results.push({ bidId: bid.bidId, supplierRef: bid.supplierRef, integrity: 'MATCH', plainHash, txId: tx.txId });
     }
+    // The rebuilt key's shares are kept until every bid has been read, so a retry can still open the rest
     if (openingKey) {
       openingKey.fill(0);
-      await db.committeeMember.updateMany({ where: { tenderRef: tender.reference }, data: { sharePending: null } });
+      if (!unreadable) await db.committeeMember.updateMany({ where: { tenderRef: tender.reference }, data: { sharePending: null } });
     }
     res.json({ results });
   }));

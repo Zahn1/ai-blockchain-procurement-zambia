@@ -3,7 +3,7 @@ import { createApp } from './app.js';
 import { config, actors } from './config.js';
 import * as ledger from './fabric.js';
 import * as ipfs from './ipfs.js';
-import * as keys from './sealed.js';
+import { bidKeyStore } from './sealed.js';
 import { dbStore } from './store.js';
 import { PrismaClient } from '@prisma/client';
 import { createAuth } from './auth.js';
@@ -21,6 +21,10 @@ const receiptSigner = async () => {
 };
 
 const db = new PrismaClient();
+// Bid keys live in PostgreSQL (audit C2); keys from the old data/bid-keys.json are imported once
+const keys = bidKeyStore(db);
+const imported = await keys.importLegacyKeys();
+if (imported) console.log(`Imported ${imported} bid keys from data/bid-keys.json into the database.`);
 const auth = createAuth({ db, jwtSecret: process.env.JWT_SECRET, appKey: process.env.APP_KEY, twoFactor: config.twoFactor });
 
 const registries = registryClients({ pacraUrl: config.pacraUrl, zraUrl: config.zraUrl });

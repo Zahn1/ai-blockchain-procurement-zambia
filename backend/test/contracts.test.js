@@ -329,3 +329,40 @@ describe('3.5.7 AI scoring of contract events', () => {
     expect(res.body.risk).toBeNull();
   });
 });
+
+describe('Audit S2: officers act only on their own procuring entity\'s contracts', () => {
+  let otherOfficer;
+  beforeEach(async () => {
+    const other = await db.procuringEntity.create({ data: { code: 'MOE', name: 'Ministry of Education' } });
+    otherOfficer = await signedIn('OFFICER', { entityId: other.id });
+  });
+
+  test('another entity\'s officer cannot award, see, sign or pay', async () => {
+    const { app, ledger } = makeApp();
+    const award = await request(app).post('/api/contracts/award').set(as(otherOfficer)).send({ reference: REF });
+    expect(award.status).toBe(403);
+    expect(award.body.error).toMatch(/another procuring entity/);
+    expect(ledger.calls).toHaveLength(0);
+    expect((await request(app).get('/api/contracts/awardable').set(as(otherOfficer))).body).toEqual([]);
+
+    const own = await request(app).post('/api/contracts/award').set(as(officer)).send({ reference: REF });
+    const { awardId } = own.body;
+    expect((await request(app).get('/api/contracts/detail').query({ awardId }).set(as(otherOfficer))).status).toBe(403);
+    expect((await request(app).get('/api/contracts').set(as(otherOfficer))).body).toEqual([]);
+    const sign = await request(app).post('/api/contracts/sign').set(as(otherOfficer)).field('awardId', awardId)
+      .field('inspectorId', inspectors[0].user.id).field('milestones', JSON.stringify(schedule)).attach('contract', Buffer.from('c'), 'c.pdf');
+    expect(sign.status).toBe(403);
+
+    await request(app).post('/api/contracts/sign').set(as(officer)).field('awardId', awardId)
+      .field('inspectorId', inspectors[0].user.id).field('milestones', JSON.stringify(schedule)).attach('contract', Buffer.from('c'), 'c.pdf');
+    await certify(app, awardId);
+    expect((await request(app).post('/api/contracts/pay').set(as(otherOfficer)).send({ awardId, milestoneId: 'MS-1' })).status).toBe(403);
+  });
+
+  test('a regulator, who has no procuring entity, stays read-only and cannot award', async () => {
+    const regulator = await signedIn('REGULATOR');
+    expect(regulator.user.entityId).toBeNull();
+    const { app } = makeApp();
+    expect((await request(app).post('/api/contracts/award').set(as(regulator)).send({ reference: REF })).status).toBe(403);
+  });
+});

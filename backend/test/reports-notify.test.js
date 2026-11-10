@@ -52,7 +52,7 @@ function setup({ failing = false } = {}) {
   const notifier = createNotifier({ db, mailer, sms: smsClient({ url: smsUrl }), from: 'ZPPA e-Procurement <no-reply@zppa.test>' });
   const files = new Map();
   const app = createApp({ ledger: fakeLedger(), ipfs: { async add(b) { const c = `bafy${files.size}`; files.set(c, b); return c; } },
-    store: dbStore(db), keys: { async storeBidKey() {} }, receiptSigner: async () => {
+    store: dbStore(db), keys: { async storeBidKey() {}, async deleteBidKey() {} }, receiptSigner: async () => {
       const crypto = await import('node:crypto');
       const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
       return [privateKey, publicKey.export({ type: 'spki', format: 'pem' })];
