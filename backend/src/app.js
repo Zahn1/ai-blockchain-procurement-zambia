@@ -19,6 +19,7 @@ import { dashboardRoutes } from './dashboard-routes.js';
 import { demoRoutes } from './demo-routes.js';
 import { securityHeaders, rateLimit, PROTOTYPE_CSP } from './protection.js';
 import { upload, requestError } from './uploads.js';
+import { createReconciler } from './reconcile.js';
 
 
 const ID = /^[A-Za-z0-9._/-]{3,64}$/;
@@ -44,6 +45,7 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
   const bad = (res, message) => res.status(400).json({ error: message });
   const officer = [auth.requireAuth, auth.requireRole('OFFICER')];
   const bidder = [auth.requireAuth, auth.requireRole('SUPPLIER')];
+  const reconciler = createReconciler({ db, ledger, keys, officerIdentity: actors.officer });
 
   app.use('/api', authRoutes({ db, auth, committeeIdentities, inspectorIdentities, regulatorIdentities }));
   app.use('/api', supplierRoutes({ db, auth, registries }));
@@ -59,19 +61,35 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
   app.post('/api/tenders', officer, upload.single('document'), wrap(async (req, res) => {
     const { reference, title } = req.body;
     const estValue = Math.round(Number(req.body.estValueKwacha) * 100); // ngwee
-    const minutes = Number(req.body.closesInMinutes);
+    // The closing date and time (audit U3), or "closes in N minutes" (kept for presentation mode and scripts)
+    const closingAt = req.body.closingTime ? new Date(String(req.body.closingTime))
+      : new Date(Date.now() + Number(req.body.closesInMinutes) * 60_000);
+    const ahead = closingAt.getTime() - Date.now();
     if (!req.file) return bad(res, 'Attach the tender document.');
     const cleanTitle = String(title ?? '').trim();
     if (cleanTitle.length < 5 || cleanTitle.length > 200) return bad(res, 'The title must be 5–200 characters.');
     if (!ID.test(reference ?? '')) return bad(res, 'Reference must be 3–64 characters: letters, digits, . _ / -');
     if (!(estValue > 0)) return bad(res, 'Estimated value must be a positive amount in kwacha.');
-    if (!(minutes >= 1 && minutes <= 60 * 24 * 90)) return bad(res, 'Closing time must be between 1 minute and 90 days from now.');
+    if (!(ahead >= 60_000 && ahead <= 90 * 86_400_000)) return bad(res, 'Closing time must be between 1 minute and 90 days from now.');
 
     const docHash = sha256(req.file.buffer);
     const cid = await ipfs.add(req.file.buffer, req.file.originalname);
-    const closingTime = new Date(Date.now() + minutes * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-    const tx = await ledger.submit(actors.officer, 'TenderContract:PublishTender',
-      reference, estValue, closingTime, JSON.stringify([docHash]), 2);
+    let closingTime = closingAt.toISOString().replace(/\.\d{3}Z$/, 'Z');
+    let tx;
+    try {
+      tx = await ledger.submit(actors.officer, 'TenderContract:PublishTender',
+        reference, estValue, closingTime, JSON.stringify([docHash]), 2);
+    } catch (err) {
+      // Safe to repeat (audit C3): if an earlier attempt reached the ledger but not the database, the same document
+      // and value finish it, with the closing time already on the ledger. Anything else is a real duplicate.
+      const fromLedger = err.name === 'LedgerError' || err.constructor?.name === 'LedgerError';
+      const onLedger = fromLedger && !(await store.getTender(reference))
+        ? await ledger.evaluate(actors.officer, 'TenderContract:ReadTender', reference).catch(() => null) : null;
+      if (!(onLedger?.docHashes?.[0] === docHash && onLedger.estValue === estValue && onLedger.version === 1)) throw err;
+      const [first] = await ledger.evaluate(actors.officer, 'TenderContract:GetTenderHistory', reference);
+      closingTime = onLedger.closingTime;
+      tx = { txId: first.txId, block: 0 };
+    }
 
     // Title and file name stay off-chain (ledger rule: hashes, IDs, amounts and statuses only)
     const record = { reference, title: cleanTitle, fileName: req.file.originalname, docHash, cid,
@@ -145,12 +163,15 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
     const cid = await ipfs.add(sealed, `${bidId}.enc`);
     // The key is saved before the ledger submission, so a crash after the ledger accepts the bid cannot leave a bid
     // nobody can open (audit C2); if the ledger refuses the bid, the key is removed again.
-    await keys.storeBidKey(bidId, key);
+    await keys.storeBidKey(bidId, key, { tenderRef: tenderId, supplierId: req.user.supplier.pacraNumber, supplierRef, cid,
+      cipherHash, fileName: req.file.originalname });
     let tx;
     try {
       tx = await ledger.submit(actors.gateway, 'BidContract:SubmitBid', tenderId, bidId, supplierRef, cipherHash);
     } catch (err) {
       await keys.deleteBidKey(bidId);
+      // The company's earlier bid may be on the ledger but missing from the database (audit C3): repair it
+      if (/already bid/.test(err.message)) await reconciler.tender(tenderId).catch(() => null);
       throw err;
     }
 
@@ -167,6 +188,15 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
     await auth.audit(req.user.id, 'bid.submitted', { bidId, tenderId, txId: tx.txId }, req.ip);
     notifier.bidReceived(req.user, receipt);
     res.status(201).json(receipt);
+  }));
+
+  // Administrator: rebuild what the database is missing for one tender from the ledger (audit C3). Safe to repeat.
+  app.post('/api/admin/reconcile', auth.requireAuth, auth.requireRole('ADMIN'), wrap(async (req, res) => {
+    const reference = String(req.body.reference ?? '');
+    if (!ID.test(reference)) return bad(res, 'Give a valid tender reference.');
+    const result = await reconciler.tender(reference);
+    await auth.audit(req.user.id, 'reconcile.run', { reference, repaired: result.repaired }, req.ip);
+    res.json(result);
   }));
 
   // Anyone can check a receipt's signature.

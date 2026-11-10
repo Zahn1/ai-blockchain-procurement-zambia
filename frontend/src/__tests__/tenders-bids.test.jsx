@@ -39,23 +39,46 @@ describe('officer', () => {
     expect(screen.queryByText('Hospital beds')).not.toBeInTheDocument();
   });
 
-  test('publishes a tender with its document, closing time in minutes and value in kwacha', async () => {
+  test('publishes a tender with its document, a closing date and time, and value in kwacha (audit U3)', async () => {
     serve(OFFICER, { 'POST /tenders': [201, { reference: 'ZPPA/T/9', title: 'Desks', closingTime: future, docHash: 'cd'.repeat(32),
       cid: 'bafy', txId: 'ef'.repeat(32), block: 12, fileName: 'desks.pdf' }] });
     at('/tenders/new');
     fireEvent.change(await screen.findByLabelText('Tender reference'), { target: { value: 'ZPPA/T/9' } });
     fireEvent.change(screen.getByLabelText('Estimated value (K)'), { target: { value: '1200.50' } });
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Desks' } });
-    fireEvent.change(screen.getByLabelText('Closes in'), { target: { value: '2' } });
-    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'hours' } });
+    const year = new Date().getUTCFullYear() + (new Date().getUTCMonth() === 11 ? 1 : 0);
+    const day = `${year}-12-04`;
+    const closes = screen.getByLabelText('Closing date and time');
+    expect(closes).toHaveAttribute('type', 'datetime-local');
+    expect(closes).toHaveAttribute('min');
+    fireEvent.change(closes, { target: { value: `${day}T17:00` } });
+    expect(screen.getByText(/^Closes \w+day 4 December \d{4} at 17:00 \(Zambian time\)$/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Closes in')).not.toBeInTheDocument(); // minutes only in presentation mode
     fireEvent.change(screen.getByLabelText('Tender document'), { target: { files: [new File(['x'], 'desks.pdf')] } });
     submit('Publish tender');
 
     expect(await screen.findByText('ZPPA/T/9 is published')).toBeInTheDocument();
     const sent = calls.find((c) => c.path === '/tenders' && c.method === 'POST').body;
-    expect(sent.get('closesInMinutes')).toBe('120');
+    expect(sent.get('closingTime')).toBe(new Date(`${day}T15:00:00Z`).toISOString()); // 17:00 in Zambia
+    expect(sent.get('closesInMinutes')).toBeNull();
     expect(sent.get('estValueKwacha')).toBe('1200.50');
     expect(sent.get('document').name).toBe('desks.pdf');
+  });
+
+  test('in presentation mode, a tender can close in a few minutes', async () => {
+    serve(OFFICER, { 'GET /demo': [200, { demoMode: true }], 'POST /tenders': [201, { reference: 'ZPPA/T/9', title: 'Desks', closingTime: future,
+      docHash: 'cd'.repeat(32), cid: 'bafy', txId: 'ef'.repeat(32), block: 12, fileName: 'desks.pdf' }] });
+    at('/tenders/new');
+    fireEvent.click(await screen.findByLabelText(/Presentation mode: close in a few minutes/));
+    fireEvent.change(screen.getByLabelText('Tender reference'), { target: { value: 'ZPPA/T/9' } });
+    fireEvent.change(screen.getByLabelText('Estimated value (K)'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Desks' } });
+    fireEvent.change(screen.getByLabelText('Closes in'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'hours' } });
+    fireEvent.change(screen.getByLabelText('Tender document'), { target: { files: [new File(['x'], 'desks.pdf')] } });
+    submit('Publish tender');
+    expect(await screen.findByText('ZPPA/T/9 is published')).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/tenders' && c.method === 'POST').body.get('closesInMinutes')).toBe('120');
   });
 
   test('a ledger refusal is shown as such', async () => {

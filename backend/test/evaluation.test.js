@@ -4,6 +4,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { dbStore } from '../src/store.js';
+import { bidKeyStore } from '../src/sealed.js';
 import { rankBids, reportHash } from '../src/evaluation.js';
 import { db, resetDb, makeAuth, signedIn } from './helpers.js';
 
@@ -21,7 +22,8 @@ function fakeLedger() {
       calls.push({ identity, fn, args });
       const [ref] = args;
       if (fn === 'TenderContract:PublishTender') {
-        tenders.set(ref, { id: ref, closingTime: args[2], docHashes: JSON.parse(args[3]), quorum: args[4], approvals: [], openingApproved: false, status: 'PUBLISHED' });
+        if (tenders.has(ref)) throw new LedgerError(`tender ${ref} already exists`);
+        tenders.set(ref, { id: ref, estValue: args[1], version: 1, closingTime: args[2], docHashes: JSON.parse(args[3]), quorum: args[4], approvals: [], openingApproved: false, status: 'PUBLISHED' });
         bids.set(ref, []);
         return tx();
       }
@@ -29,8 +31,10 @@ function fakeLedger() {
       const closed = new Date() >= new Date(t.closingTime);
       if (fn === 'BidContract:SubmitBid') {
         if (closed) throw new LedgerError(`bidding for tender ${ref} closed at ${t.closingTime}`);
-        bids.get(ref).push({ id: args[1], supplierRef: args[2], cipherHash: args[3], opened: false });
-        return tx({ submittedAt: new Date().toISOString() });
+        if (bids.get(ref).some((b) => b.supplierRef === args[2])) throw new LedgerError(`supplier ${args[2]} has already bid on tender ${ref}`);
+        const done = tx({ submittedAt: new Date().toISOString() });
+        bids.get(ref).push({ id: args[1], supplierRef: args[2], cipherHash: args[3], opened: false, txId: done.txId, submittedAt: done.result.submittedAt });
+        return done;
       }
       if (fn === 'BidContract:ApproveOpening') {
         if (!closed) throw new LedgerError(`bids for tender ${ref} cannot be approved for opening before closing`);
@@ -58,7 +62,7 @@ function fakeLedger() {
   };
 }
 
-function makeApp({ shamirOpening = false } = {}) {
+function makeApp({ shamirOpening = false, keys: realKeys, store = dbStore(db) } = {}) {
   const ledger = fakeLedger();
   const files = new Map();
   const bidKeys = new Map();
@@ -85,7 +89,7 @@ function makeApp({ shamirOpening = false } = {}) {
     const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
     return [privateKey, publicKey.export({ type: 'spki', format: 'pem' })];
   };
-  const app = createApp({ ledger, ipfs, store: dbStore(db), keys, receiptSigner, db, auth: makeAuth(),
+  const app = createApp({ ledger, ipfs, store, keys: realKeys ?? keys, receiptSigner, db, auth: makeAuth(),
     committeeIdentities: ['committee1', 'committee2', 'committee3'], shamirOpening });
   return { app, ledger, files, bidKeys, flaky };
 }
@@ -129,7 +133,8 @@ async function toOpened(app, ledger) {
 /** Prices K130,000 / K135,000 / K140,000; technical scores chosen per test. */
 async function scoreAll(app, ids, technical) {
   for (const [i, id] of ids.entries()) {
-    await request(app).post('/api/evaluation/price').set(as(members[0])).send({ bidId: id, priceKwacha: 130000 + i * 5000 });
+    // Entered by one member, confirmed by the other (audit C4)
+    for (const m of members) await request(app).post('/api/evaluation/price').set(as(m)).send({ bidId: id, priceKwacha: 130000 + i * 5000 });
     for (const [j, m] of members.entries()) {
       await request(app).post('/api/evaluation/score').set(as(m)).send({ bidId: id, technicalScore: technical[i][j], comment: 'Meets the specification' });
     }
@@ -322,7 +327,9 @@ describe('Scores and the recommended award', () => {
     const { app, ledger } = makeApp();
     const ids = await toOpened(app, ledger);
     await scoreAll(app, ids, [[80, 70], [90, 90], [70, 70]]);
-    const res = await request(app).post('/api/evaluation/recommend').set(as(members[0])).send({ reference: REF, bidId: ids[1] });
+    const first = await request(app).post('/api/evaluation/recommend').set(as(members[0])).send({ reference: REF, bidId: ids[1] });
+    expect(first.status).toBe(202); // one vote of the quorum of two
+    const res = await request(app).post('/api/evaluation/recommend').set(as(members[1])).send({ reference: REF, bidId: ids[1] });
     expect(res.status).toBe(201);
     expect(res.body.departsFromRecommendation).toBe(false);
   });
@@ -339,7 +346,8 @@ describe('Scores and the recommended award', () => {
     expect(short.status).toBe(400);
 
     const why = 'The recommended supplier cannot deliver before the start of the school term; this bidder can deliver in 14 days.';
-    const ok = await request(app).post('/api/evaluation/recommend').set(as(members[0])).send({ reference: REF, bidId: ids[0], justification: why });
+    expect((await request(app).post('/api/evaluation/recommend').set(as(members[0])).send({ reference: REF, bidId: ids[0], justification: why })).status).toBe(202);
+    const ok = await request(app).post('/api/evaluation/recommend').set(as(members[1])).send({ reference: REF, bidId: ids[0] }); // relies on the justification given
     expect(ok.status).toBe(201);
     expect(ok.body.departsFromRecommendation).toBe(true);
 
@@ -362,7 +370,7 @@ describe('Scores and the recommended award', () => {
     const { app, ledger } = makeApp();
     const ids = await toOpened(app, ledger);
     await scoreAll(app, ids, [[80, 70], [90, 90], [70, 70]]);
-    await request(app).post('/api/evaluation/recommend').set(as(members[0])).send({ reference: REF, bidId: ids[1] });
+    for (const m of members) await request(app).post('/api/evaluation/recommend').set(as(m)).send({ reference: REF, bidId: ids[1] });
     const res = await request(app).post('/api/evaluation/score').set(as(members[1])).send({ bidId: ids[0], technicalScore: 100, comment: 'Changed my mind' });
     expect(res.status).toBe(409);
   });
@@ -612,5 +620,125 @@ describe('Audit C1: only real tampering fails a bid at opening', () => {
     const again = await open(app);
     expect(again.body.results).toEqual([expect.objectContaining({ bidId: ids[0], integrity: 'MATCH' })]);
     expect(ledger.calls.filter((c) => c.fn === 'BidContract:OpenBid' && c.args[1] === ids[0])).toHaveLength(1);
+  });
+});
+
+describe('Audit C3: a bid that reached the ledger but not the database is rebuilt', () => {
+  beforeAll(() => { process.env.BID_MASTER_KEY = 'ef'.repeat(32); }); // a test master key, never the one in data/
+
+  test('the bidder\'s retry repairs it, and the rebuilt bid opens', async () => {
+    let fail = true;
+    const real = dbStore(db);
+    const store = { ...real, async addBid(b) { if (fail) { fail = false; throw new Error('database connection lost'); } return real.addBid(b); } };
+    const { app, ledger } = makeApp({ keys: bidKeyStore(db), store });
+    await request(app).post('/api/tenders').set(as(officer)).field('reference', REF).field('title', 'Laptops')
+      .field('estValueKwacha', '150000').field('closesInMinutes', '5').attach('document', Buffer.from('tender doc'), 't.txt');
+    const first = await request(app).post('/api/bids').set(as(bidders[0])).field('tenderId', REF).attach('bid', Buffer.from('Bid: K130,000'), 'b.txt');
+    expect(first.status).toBe(500);
+    expect(await db.bid.count()).toBe(0); // on the ledger, missing here
+
+    const retry = await request(app).post('/api/bids').set(as(bidders[0])).field('tenderId', REF).attach('bid', Buffer.from('Bid: K130,000'), 'b.txt');
+    expect(retry.status).toBe(409);
+    const [rebuilt] = await db.bid.findMany();
+    expect(rebuilt).toMatchObject({ tenderRef: REF, supplierRef: bidders[0].supplier.supplierRef, fileName: 'b.txt' });
+    expect(await db.bidKey.count()).toBe(1); // the retry's own key was removed; the first bid's key is kept
+
+    await request(app).post('/api/evaluation/committee').set(as(officer)).send({ reference: REF, memberIds: members.map((m) => m.user.id) });
+    ledger.closeTender(REF);
+    for (const m of members) await request(app).post('/api/evaluation/approve').set(as(m)).send({ reference: REF });
+    const opened = await request(app).post('/api/evaluation/open').set(as(officer)).send({ reference: REF });
+    expect(opened.body.results).toEqual([expect.objectContaining({ bidId: rebuilt.bidId, integrity: 'MATCH' })]);
+  });
+
+  test('the administrator\'s reconcile route repairs openings, is safe to repeat, and is admin-only', async () => {
+    const { app, ledger } = makeApp();
+    const ids = await toOpened(app, ledger);
+    await db.bid.update({ where: { bidId: ids[0] }, data: { integrity: null, plainHash: null, openedAt: null } });
+    const admin = await signedIn('ADMIN');
+    const run = () => request(app).post('/api/admin/reconcile').set(as(admin)).send({ reference: REF });
+    const first = await run();
+    expect(first.body).toMatchObject({ repaired: [`bid ${ids[0]} marked opened, as on the ledger`] });
+    expect((await run()).body.repaired).toEqual([]);
+    expect((await db.bid.findUnique({ where: { bidId: ids[0] } })).integrity).toBe('MATCH');
+    expect((await request(app).post('/api/admin/reconcile').set(as(officer)).send({ reference: REF })).status).toBe(403);
+  });
+
+  test('publishing again with the same document finishes a half-done publication; a different one is refused', async () => {
+    let fail = true;
+    const real = dbStore(db);
+    const store = { ...real, async addTender(t) { if (fail) { fail = false; throw new Error('database connection lost'); } return real.addTender(t); } };
+    const { app, ledger } = makeApp({ store });
+    const publish = (doc) => request(app).post('/api/tenders').set(as(officer)).field('reference', REF).field('title', 'Laptops')
+      .field('estValueKwacha', '150000').field('closesInMinutes', '5').attach('document', Buffer.from(doc), 't.txt');
+    expect((await publish('tender doc')).status).toBe(500);
+    expect((await publish('a different doc')).status).toBe(409);
+    const again = await publish('tender doc');
+    expect(again.status).toBe(201);
+    expect(again.body.closingTime).toBe(ledger.tenders.get(REF).closingTime);
+    expect(ledger.calls.filter((c) => c.fn === 'TenderContract:PublishTender')).toHaveLength(3); // tried, but recorded once
+    expect((await publish('tender doc')).status).toBe(409); // now a real duplicate
+  });
+});
+
+describe('Audit C4: four eyes on prices, and the quorum on the recommendation', () => {
+  const price = (app, who, bidId, priceKwacha) => request(app).post('/api/evaluation/price').set(as(who)).send({ bidId, priceKwacha });
+
+  test('a price counts only once a second member confirms the same figure', async () => {
+    const { app, ledger } = makeApp();
+    const [id] = await toOpened(app, ledger);
+    expect((await price(app, members[0], id, 130000)).body.status).toBe('AWAITING_CONFIRMATION');
+    expect((await price(app, members[0], id, 131000)).status).toBe(409); // cannot confirm or overwrite your own
+    let view = (await request(app).get('/api/evaluation').query({ reference: REF }).set(as(members[1]))).body;
+    expect(view.bids.find((b) => b.bidId === id).price).toMatchObject({ status: 'AWAITING_CONFIRMATION', enteredByMe: false });
+    expect(view.ranking.rows.find((r) => r.bidId === id).financial).toBeNull(); // not counted yet
+    expect((await price(app, members[1], id, 130000)).body.status).toBe('CONFIRMED');
+    view = (await request(app).get('/api/evaluation').query({ reference: REF }).set(as(members[1]))).body;
+    expect(view.bids.find((b) => b.bidId === id).price).toMatchObject({ status: 'CONFIRMED', enteredBy: members[0].user.name, confirmedBy: members[1].user.name });
+    expect((await price(app, members[1], id, 1)).status).toBe(409); // confirmed prices are final
+  });
+
+  test('a different figure is flagged, not overwritten, until two members agree', async () => {
+    const { app, ledger } = makeApp();
+    const [id] = await toOpened(app, ledger);
+    await price(app, members[0], id, 130000);
+    expect((await price(app, members[1], id, 103000)).body.status).toBe('MISMATCH');
+    const bid = await db.bid.findUnique({ where: { bidId: id } });
+    expect(Number(bid.priceNgwee)).toBe(13_000_000); // the first figure is kept
+    expect(Number(bid.priceDisputedNgwee)).toBe(10_300_000);
+    expect(await db.auditLog.count({ where: { action: 'bid.price_mismatch' } })).toBe(1);
+    // The first member re-reads the document and agrees with the second figure
+    expect((await price(app, members[0], id, 103000)).body.status).toBe('CONFIRMED');
+    expect(Number((await db.bid.findUnique({ where: { bidId: id } })).priceNgwee)).toBe(10_300_000);
+  });
+
+  test('a recommendation is not made on unconfirmed prices', async () => {
+    const { app, ledger } = makeApp();
+    const ids = await toOpened(app, ledger);
+    for (const id of ids) {
+      await price(app, members[0], id, 130000);
+      for (const m of members) await request(app).post('/api/evaluation/score').set(as(m)).send({ bidId: id, technicalScore: 80, comment: 'Meets the specification' });
+    }
+    const res = await request(app).post('/api/evaluation/recommend').set(as(members[0])).send({ reference: REF, bidId: ids[0] });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/confirmed by a second member/);
+  });
+
+  test('one member alone cannot make the recommendation; votes for different bids do not add up', async () => {
+    const { app, ledger } = makeApp();
+    const ids = await toOpened(app, ledger);
+    await scoreAll(app, ids, [[80, 70], [90, 90], [70, 70]]);
+    const why = 'x'.repeat(60);
+    expect((await request(app).post('/api/evaluation/recommend').set(as(members[0])).send({ reference: REF, bidId: ids[1] })).body)
+      .toMatchObject({ status: 'AWAITING_VOTES', votes: 1, needed: 2 });
+    expect((await request(app).post('/api/evaluation/recommend').set(as(members[1])).send({ reference: REF, bidId: ids[0], justification: why })).status).toBe(202);
+    expect(await db.recommendation.count()).toBe(0);
+    const view = (await request(app).get('/api/evaluation').query({ reference: REF }).set(as(officer))).body;
+    expect(view.votes.cast).toHaveLength(2);
+    // The first member changes their vote to agree: now the quorum has voted for the same bid
+    const done = await request(app).post('/api/evaluation/recommend').set(as(members[0])).send({ reference: REF, bidId: ids[0] });
+    expect(done.status).toBe(201);
+    expect(done.body.endorsedBy).toEqual([members[0].user.name, members[1].user.name].sort());
+    const saved = await db.recommendation.findUnique({ where: { tenderRef: REF } });
+    expect(saved.report.decision.endorsedBy).toHaveLength(2);
   });
 });

@@ -53,10 +53,14 @@ const legacyKeysFile = () => path.join(config.dataDir, 'bid-keys.json');
  */
 export function bidKeyStore(db) {
   return {
-    /** Stores a bid's key, wrapped with the master key. Called before the bid goes to the ledger. */
-    async storeBidKey(bidId, key) {
+    /**
+     * Stores a bid's key, wrapped with the master key. Called before the bid goes to the ledger, with the bid's
+     * off-chain details (`bidInfo`) so its database row can be rebuilt if needed (reconcile.js).
+     */
+    async storeBidKey(bidId, key, bidInfo) {
       const wrappedKey = encrypt(key, await masterKey()).toString('base64');
-      await db.bidKey.upsert({ where: { bidId }, create: { bidId, wrappedKey }, update: { wrappedKey } });
+      const info = bidInfo ? { bidInfo } : {};
+      await db.bidKey.upsert({ where: { bidId }, create: { bidId, wrappedKey, ...info }, update: { wrappedKey, ...info } });
     },
 
     /** Returns a bid's key (needed only at opening). */

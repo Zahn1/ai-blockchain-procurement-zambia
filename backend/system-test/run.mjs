@@ -194,7 +194,8 @@ expect(section, 'Committee member 2 approves; quorum reached', await post('/api/
   check(section, 'The swapped bid fails the integrity check and is not opened', r[bids.charlie.bidId]?.integrity === 'MISMATCH', r[bids.charlie.bidId]?.reason);
 }
 for (const [who, scores] of [['alpha', [82, 78]], ['bravo', [74, 70]]]) {
-  await post('/api/evaluation/price', tok.m1, { bidId: bids[who].bidId, priceKwacha: bids[who].price });
+  // The price is entered by one member and confirmed by the other (four eyes)
+  for (const m of ['m1', 'm2']) await post('/api/evaluation/price', tok[m], { bidId: bids[who].bidId, priceKwacha: bids[who].price });
   for (const [i, m] of ['m1', 'm2'].entries()) await post('/api/evaluation/score', tok[m], { bidId: bids[who].bidId, technicalScore: scores[i], comment: 'Meets the specification.' });
 }
 expect(section, 'A technical score outside 0–100 is refused', await post('/api/evaluation/score', tok.m1, { bidId: bids.alpha.bidId, technicalScore: 120, comment: 'x' }), 400);
@@ -203,7 +204,8 @@ const top = ev.ranking.recommendedBidId;
 const other = [bids.alpha.bidId, bids.bravo.bidId].find((b) => b !== top);
 check(section, 'Ranking: 70% technical, 30% financial', !!top, ev.ranking.rows.map((r) => `${r.bidId} ${r.combined}`).join(', '));
 expect(section, 'Departing from the ranking without a justification is refused', await post('/api/evaluation/recommend', tok.m1, { reference: REF, bidId: other }), 400);
-const rec = await post('/api/evaluation/recommend', tok.m1, { reference: REF, bidId: top });
+expect(section, 'One member alone cannot make the recommendation: it waits for the quorum', await post('/api/evaluation/recommend', tok.m1, { reference: REF, bidId: top }), 202);
+const rec = await post('/api/evaluation/recommend', tok.m2, { reference: REF, bidId: top });
 expect(section, 'The committee recommends the top-ranked bid; report hash recorded', rec, 201, rec.data.reportHash?.slice(0, 16));
 expect(section, 'After the recommendation, scores cannot change', await post('/api/evaluation/score', tok.m2, { bidId: top, technicalScore: 10, comment: 'x' }), 409);
 

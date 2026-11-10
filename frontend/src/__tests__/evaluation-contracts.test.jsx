@@ -94,10 +94,38 @@ describe('committee member', () => {
     expect(screen.queryByLabelText('Justification')).not.toBeInTheDocument();
     fireEvent.change(select, { target: { value: 'B2' } });
     expect(screen.getByText(/departs from the top-ranked bid \(B1\)/)).toBeInTheDocument();
-    const record = screen.getByRole('button', { name: 'Record recommendation' });
+    const record = screen.getByRole('button', { name: 'Record my vote' });
     expect(record).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Justification'), { target: { value: 'B2 is cheaper and its delivery schedule suits the rainy season better.' } });
     expect(record).toBeEnabled();
+  });
+
+  test('joining another member\'s vote needs no second justification, and votes so far are listed (audit C4)', async () => {
+    const ev = evaluation({ approvals: 2, opened: true, scored: true });
+    ev.votes = { needed: 2, cast: [{ bidId: 'B2', by: 'Joseph Tembo', mine: false }] };
+    serve(MEMBER, { [EV_PATH]: [200, ev], 'POST /evaluation/recommend': [201, { bidId: 'B2', reportHash: 'cd'.repeat(32) }] });
+    at(`/evaluation/tender?ref=${encodeURIComponent(REF)}`);
+    expect(await screen.findByText(/Joseph Tembo voted for/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Recommended bid'), { target: { value: 'B2' } });
+    expect(screen.getByText(/Another member has written the justification/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record my vote' })).toBeEnabled();
+    submit('Record my vote');
+    await confirmDialog('Record my vote');
+    await waitFor(() => expect(calls.some((c) => c.path === '/evaluation/recommend')).toBe(true));
+  });
+
+  test('a price entered by another member is not shown: the second member reads it independently (audit C4)', async () => {
+    const ev = evaluation({ approvals: 2, opened: true });
+    ev.bids[0].price = { status: 'AWAITING_CONFIRMATION', enteredBy: 'Joseph Tembo', enteredByMe: false, myFigure: null };
+    serve(MEMBER, { [EV_PATH]: [200, ev], 'POST /evaluation/price': [200, { bidId: 'B1', priceNgwee: 8_200_000, status: 'CONFIRMED' }] });
+    at(`/evaluation/tender?ref=${encodeURIComponent(REF)}`);
+    expect(await screen.findByText('To be confirmed')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Evaluate' })[0]);
+    expect(screen.getByLabelText('Bid price (K)')).toHaveValue(null);
+    expect(screen.getByText(/Joseph Tembo has entered a price. Read it from the bid document yourself/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Bid price (K)'), { target: { value: '82000' } });
+    submit('Save price');
+    expect(await screen.findByText('Saved. The price is confirmed by two members.')).toBeInTheDocument();
   });
 
   test('after the recommendation, the report hash is shown and scoring is closed', async () => {

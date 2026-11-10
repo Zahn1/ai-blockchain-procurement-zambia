@@ -308,28 +308,38 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * Asks before an action that cannot be undone (audit U1). Says in plain words what will happen. Keyboard focus stays
  * inside while it is open, Escape cancels, and focus goes back to the button that opened it.
  */
+/**
+ * While `active`, keyboard focus stays inside `box` (Tab and Shift+Tab wrap round), Escape calls `onEscape`, and when it
+ * ends focus goes back to where it was. `start` picks the element focused first.
+ */
+export function useFocusTrap(box, active, onEscape, start = (el) => el.querySelector(FOCUSABLE)) {
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+  const first = useRef(start);
+  first.current = start;
+  useEffect(() => {
+    if (!active) return undefined;
+    const opener = document.activeElement;
+    if (box.current) first.current(box.current)?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); escape.current(); return; }
+      if (e.key !== 'Tab' || !box.current) return;
+      const items = [...box.current.querySelectorAll(FOCUSABLE)];
+      if (!items.length) return;
+      const [head, tail] = [items[0], items[items.length - 1]];
+      if (!box.current.contains(document.activeElement)) { e.preventDefault(); head.focus(); }
+      else if (e.shiftKey && document.activeElement === head) { e.preventDefault(); tail.focus(); }
+      else if (!e.shiftKey && document.activeElement === tail) { e.preventDefault(); head.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); if (opener?.isConnected) opener.focus(); };
+  }, [active, box]);
+}
+
 export function ConfirmDialog({ open, title, children, confirmLabel = 'Confirm', tone = 'primary', onConfirm, onCancel }) {
   const box = useRef(null);
   const id = useId();
-  const cancelRef = useRef(onCancel);
-  cancelRef.current = onCancel;
-  useEffect(() => {
-    if (!open) return undefined;
-    const opener = document.activeElement;
-    box.current?.querySelector('[data-cancel]')?.focus(); // the safe choice first
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); cancelRef.current(); return; }
-      if (e.key !== 'Tab') return;
-      const items = [...(box.current?.querySelectorAll(FOCUSABLE) ?? [])];
-      if (!items.length) return;
-      const [first, last] = [items[0], items[items.length - 1]];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-      else if (!box.current.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); opener?.focus?.(); };
-  }, [open]);
+  useFocusTrap(box, open, onCancel, (el) => el.querySelector('[data-cancel]')); // the safe choice first
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">

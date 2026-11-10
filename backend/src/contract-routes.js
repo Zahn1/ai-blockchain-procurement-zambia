@@ -4,12 +4,12 @@
 //   - if valid and not flagged as high risk, a payment instruction goes to IFMIS
 //   - the IFMIS payment reference is recorded on the ledger
 import express from 'express';
-import crypto from 'node:crypto';
 import { AuthError } from './auth.js';
 import { upload } from './uploads.js';
 import { requireOwnEntity, ownEntityTenders } from './access.js';
 import { sha256 } from './sealed.js';
 import { endOfDayInZambia } from './registries.js';
+import { awardIdFor } from './reconcile.js';
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const fail = (status, message) => new AuthError(status, message);
@@ -67,6 +67,14 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
     const amount = Number(m.amountNgwee);
     const paymentId = `PAY-${c.awardId}-${m.milestoneId}`;
     const where = { awardId_milestoneId: { awardId: c.awardId, milestoneId: m.milestoneId } };
+    // Safe to repeat (audit C3): a payment an earlier attempt already recorded on the ledger is only copied here
+    const recorded = await ledger.evaluate(officerIdentity, 'MilestoneContract:ReadPayment', paymentId).catch(() => null);
+    if (recorded?.amount === amount) {
+      await db.milestone.update({ where, data: { paymentStatus: 'PAID', paymentNote: null, paymentId, ifmisRef: recorded.ifmisRef,
+        paymentTxId: recorded.txId ?? null, paidAt: recorded.paidAt ? new Date(recorded.paidAt) : now() } });
+      await auth.audit(actor.id, 'payment.reconciled', { awardId: c.awardId, milestoneId: m.milestoneId, ifmisRef: recorded.ifmisRef }, ip);
+      return { status: 'PAID', ifmisRef: recorded.ifmisRef, txId: recorded.txId ?? null };
+    }
     // Fails closed (audit S9): no payment unless the AI has scored the contract now, and the tender at award
     if (!risk?.disabled) {
       const contractScore = assessed !== undefined ? assessed : await risk.assess('contract', c.awardId, 'PAYMENT_RETRY');
@@ -124,10 +132,20 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
     if (!tender.recommendation) throw fail(409, 'The evaluation committee has not made its recommendation yet.');
     if (tender.contract) throw fail(409, 'This tender has already been awarded.');
     const bid = await db.bid.findUnique({ where: { bidId: tender.recommendation.bidId } });
-    const awardId = `AWD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    // Derived from the reference, so a retry after the ledger step finds the award already made (audit C3)
+    const awardId = awardIdFor(tender.reference);
     const amount = Number(bid.priceNgwee);
-    const tx = await ledger.submit(officerIdentity, 'AwardContract:MakeAward', awardId, tender.reference, bid.bidId,
-      amount, tender.recommendation.reportHash);
+    let tx;
+    try {
+      tx = await ledger.submit(officerIdentity, 'AwardContract:MakeAward', awardId, tender.reference, bid.bidId,
+        amount, tender.recommendation.reportHash);
+    } catch (err) {
+      const made = await ledger.evaluate(officerIdentity, 'AwardContract:ReadAward', awardId).catch(() => null);
+      if (!(made?.tenderId === tender.reference && made.bidId === bid.bidId && made.amount === amount
+        && made.evalHash === tender.recommendation.reportHash)) throw err;
+      tx = { txId: (await ledger.evaluate(officerIdentity, 'TenderContract:GetTenderHistory', tender.reference))
+        .find((h) => h.tender?.status === 'AWARDED')?.txId ?? 'unknown' };
+    }
     const onLedger = await ledger.evaluate(officerIdentity, 'AwardContract:ReadAward', awardId);
     const c = await db.contract.create({ data: {
       awardId, tenderRef: tender.reference, bidId: bid.bidId, supplierRef: bid.supplierRef, amountNgwee: BigInt(amount),
@@ -169,8 +187,24 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
 
     const contractHash = sha256(req.file.buffer);
     const cid = await ipfs.add(req.file.buffer, req.file.originalname);
-    const tx = await ledger.submit(officerIdentity, 'AwardContract:SignContract', c.awardId, contractHash);
+    // Safe to repeat (audit C3): what an earlier attempt already put on the ledger is checked, not submitted again
+    const award = await ledger.evaluate(officerIdentity, 'AwardContract:ReadAward', c.awardId);
+    const wasSigned = award.status === 'SIGNED';
+    let tx = { txId: null };
+    if (wasSigned) {
+      if (award.contractHash !== contractHash) throw fail(409, 'The permanent record already holds a different signed contract for this award.');
+    } else {
+      tx = await ledger.submit(officerIdentity, 'AwardContract:SignContract', c.awardId, contractHash);
+    }
+    const already = wasSigned ? await ledger.evaluate(officerIdentity, 'MilestoneContract:GetMilestones', c.awardId) : [];
     for (const m of milestones) {
+      const there = already.find((x) => x.id === m.milestoneId);
+      if (there) {
+        if (there.amount !== m.ngwee || new Date(there.dueDate).getTime() !== m.due.getTime()) {
+          throw fail(409, `${m.milestoneId} is already in the permanent record with a different amount or due date. Give the same schedule as before.`);
+        }
+        continue;
+      }
       await ledger.submit(officerIdentity, 'MilestoneContract:AddMilestone', c.awardId, m.milestoneId, m.ngwee, iso(m.due));
     }
     await db.$transaction([
@@ -222,8 +256,17 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
 
     const certificateHash = sha256(req.file.buffer);
     const cid = await ipfs.add(req.file.buffer, req.file.originalname);
-    const tx = await ledger.submit(req.user.fabricIdentity, 'MilestoneContract:CompleteMilestone', c.awardId, m.milestoneId,
-      certificateHash, Number(m.amountNgwee), iso(completion));
+    let tx;
+    try {
+      tx = await ledger.submit(req.user.fabricIdentity, 'MilestoneContract:CompleteMilestone', c.awardId, m.milestoneId,
+        certificateHash, Number(m.amountNgwee), iso(completion));
+    } catch (err) {
+      // Safe to repeat (audit C3): the same certificate already on the ledger finishes an earlier attempt
+      const there = (await ledger.evaluate(officerIdentity, 'MilestoneContract:GetMilestones', c.awardId).catch(() => []))
+        .find((x) => x.id === m.milestoneId);
+      if (!(there?.status === 'COMPLETED' && there.evidenceHash === certificateHash)) throw err;
+      tx = { txId: null };
+    }
     await db.milestone.update({ where: { awardId_milestoneId: { awardId: c.awardId, milestoneId: m.milestoneId } },
       data: { certificateFileName: req.file.originalname, certificateCid: cid, certificateHash, completionDate: completion,
         certifiedById: req.user.id, certifyTxId: tx.txId } });

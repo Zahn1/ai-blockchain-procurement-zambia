@@ -13,6 +13,15 @@ import { tenderKeyPair, wrapKey, unwrapKey, splitKey, parseShare, shareHash, com
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const fail = (status, message) => new AuthError(status, message);
 
+/** Where a bid's price stands (audit C4). Once the recommendation is made, the price as recorded then stands. */
+export function priceStatus(bid, decided = false) {
+  if (bid.priceNgwee === null) return 'NONE';
+  if (bid.priceConfirmedById || decided) return 'CONFIRMED';
+  return bid.priceDisputedNgwee !== null ? 'MISMATCH' : 'AWAITING_CONFIRMATION';
+}
+/** The price that counts for scoring: confirmed by a second member, or null. */
+const countedPrice = (bid, decided) => (priceStatus(bid, decided) === 'CONFIRMED' ? Number(bid.priceNgwee) : null);
+
 export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity, shamirOpening = false, now = () => new Date() }) {
   const r = express.Router();
   const staff = [auth.requireAuth, auth.requireRole('OFFICER', 'COMMITTEE')];
@@ -151,10 +160,13 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
       db.bid.findMany({ where: { tenderRef: tender.reference }, include: { scores: { include: { user: true } } }, orderBy: { submittedAt: 'asc' } }),
     ]);
     const members = tender.committee.map((m) => m.userId);
+    const decided = !!tender.recommendation;
     const ranking = rankBids(bids.filter((b) => b.integrity === 'MATCH').map((b) => ({
-      bidId: b.bidId, supplierRef: b.supplierRef, priceNgwee: b.priceNgwee === null ? null : Number(b.priceNgwee),
+      bidId: b.bidId, supplierRef: b.supplierRef, priceNgwee: countedPrice(b, decided),
       technicalScores: b.scores.filter((s) => members.includes(s.userId)).map((s) => s.technicalScore),
     })), tender);
+    const nameOf = (id) => tender.committee.find((m) => m.userId === id)?.user.name ?? null;
+    const votes = await db.recommendationVote.findMany({ where: { tenderRef: tender.reference }, orderBy: { createdAt: 'asc' } });
     res.json({
       reference: tender.reference, title: tender.title,
       closingTime: onLedger.closingTime, closed: now() >= new Date(onLedger.closingTime),
@@ -173,11 +185,17 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
         bidId: b.bidId, supplierRef: b.supplierRef, submittedAt: b.submittedAt, cipherHash: b.cipherHash,
         onLedger: ledgerBids.some((lb) => lb.id === b.bidId),
         integrity: b.integrity, plainHash: b.plainHash, openedAt: b.openedAt,
-        priceNgwee: b.priceNgwee === null ? null : Number(b.priceNgwee),
+        // An unconfirmed figure is shown only to the member who entered it, so the second member reads it independently
+        priceNgwee: countedPrice(b, decided) ?? (b.priceSetById === req.user.id ? Number(b.priceNgwee) : null),
+        price: { status: priceStatus(b, decided), enteredBy: nameOf(b.priceSetById), confirmedBy: nameOf(b.priceConfirmedById),
+          enteredByMe: b.priceSetById === req.user.id || b.priceDisputedById === req.user.id,
+          myFigure: b.priceDisputedById === req.user.id ? Number(b.priceDisputedNgwee) : b.priceSetById === req.user.id ? Number(b.priceNgwee) : null },
         scoresIn: b.scores.filter((s) => members.includes(s.userId)).length,
         myScore: b.scores.find((s) => s.userId === req.user.id) ?? null,
       })),
       ranking,
+      // Votes towards the recommendation: it is recorded once the quorum of members agree on the same bid (audit C4)
+      votes: { needed: onLedger.quorum, cast: votes.map((v) => ({ bidId: v.bidId, by: nameOf(v.userId), mine: v.userId === req.user.id })) },
       recommendation: tender.recommendation && {
         bidId: tender.recommendation.bidId, recommendedBidId: tender.recommendation.recommendedBidId,
         justification: tender.recommendation.justification, reportHash: tender.recommendation.reportHash,
@@ -288,15 +306,36 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
     res.attachment(bid.fileName).send(plain);
   }));
 
-  // The bid price, read from the opened document (financial score input)
+  // The bid price, read from the opened document (financial score input). Four eyes (audit C4): the first member's
+  // figure counts only once a different member enters the same figure; a different figure is flagged, never overwritten.
   r.post('/evaluation/price', committee, wrap(async (req, res) => {
     const { bid, tender } = await loadOpenedBid(req.body.bidId, req.user);
     notDecided(tender);
     const ngwee = Math.round(Number(req.body.priceKwacha) * 100);
     if (!(ngwee > 0)) throw fail(400, 'Enter the bid price in kwacha.');
-    await db.bid.update({ where: { bidId: bid.bidId }, data: { priceNgwee: BigInt(ngwee) } });
-    await auth.audit(req.user.id, 'bid.price_recorded', { bidId: bid.bidId, priceNgwee: ngwee }, req.ip);
-    res.json({ bidId: bid.bidId, priceNgwee: ngwee });
+    if (bid.priceConfirmedById) throw fail(409, 'This price has been confirmed by two members and can no longer change.');
+    const me = req.user.id;
+    const entries = [[bid.priceNgwee, bid.priceSetById], [bid.priceDisputedNgwee, bid.priceDisputedById]]
+      .filter(([v]) => v !== null).map(([v, by]) => [Number(v), by]);
+    const agrees = entries.find(([v, by]) => v === ngwee && by !== me);
+    let data;
+    let status;
+    if (agrees) {
+      data = { priceNgwee: BigInt(ngwee), priceSetById: agrees[1], priceConfirmedById: me, priceDisputedNgwee: null, priceDisputedById: null };
+      status = 'CONFIRMED';
+    } else if (!entries.length) {
+      data = { priceNgwee: BigInt(ngwee), priceSetById: me };
+      status = 'AWAITING_CONFIRMATION';
+    } else if (entries.some(([, by]) => by === me)) {
+      throw fail(409, 'You have already entered a price for this bid. Another member must confirm it, or enter the figure they read.');
+    } else {
+      data = { priceDisputedNgwee: BigInt(ngwee), priceDisputedById: me };
+      status = 'MISMATCH';
+    }
+    await db.bid.update({ where: { bidId: bid.bidId }, data });
+    await auth.audit(me, status === 'MISMATCH' ? 'bid.price_mismatch' : status === 'CONFIRMED' ? 'bid.price_confirmed' : 'bid.price_recorded',
+      { bidId: bid.bidId, priceNgwee: ngwee, ...(status === 'MISMATCH' ? { firstPriceNgwee: Number(bid.priceNgwee) } : {}) }, req.ip);
+    res.json({ bidId: bid.bidId, priceNgwee: ngwee, status });
   }));
 
   // Each member's own technical score for a bid, with a comment
@@ -327,6 +366,7 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
     const members = tender.committee.map((m) => m.userId);
     for (const b of opened) {
       if (b.priceNgwee === null) throw fail(409, `Record the price for bid ${b.bidId} first.`);
+      if (priceStatus(b) !== 'CONFIRMED') throw fail(409, `The price for bid ${b.bidId} must be confirmed by a second member first.`);
       const missing = tender.committee.filter((m) => !b.scores.some((s) => s.userId === m.userId));
       if (missing.length) throw fail(409, `Bid ${b.bidId} still needs a score from ${missing.map((m) => m.user.name).join(', ')}.`);
     }
@@ -338,10 +378,25 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
     if (!chosen) throw fail(400, 'Choose one of the opened bids.');
     if (!chosen.eligible) throw fail(400, `Bid ${chosen.bidId} is below the technical pass mark of ${tender.passMark}.`);
     const departs = chosen.bidId !== ranking.recommendedBidId;
-    const justification = String(req.body.justification ?? '').trim();
+    let justification = String(req.body.justification ?? '').trim();
+    // The quorum of members must agree (audit C4): each vote is kept; a member joining a vote for a departing bid
+    // may rely on the justification already written
+    const { quorum } = await ledger.evaluate(officerIdentity, 'TenderContract:ReadTender', tender.reference);
+    const earlier = await db.recommendationVote.findMany({ where: { tenderRef: tender.reference } });
+    const sameBid = earlier.filter((v) => v.bidId === chosen.bidId && v.userId !== req.user.id);
+    if (departs && justification.length < MIN_JUSTIFICATION) justification = sameBid.find((v) => v.justification)?.justification ?? justification;
     if (departs && justification.length < MIN_JUSTIFICATION) {
       throw fail(400, `This departs from the recommended bid (${ranking.recommendedBidId}). Write a justification of at least ${MIN_JUSTIFICATION} characters.`);
     }
+    await db.recommendationVote.upsert({ where: { tenderRef_userId: { tenderRef: tender.reference, userId: req.user.id } },
+      create: { tenderRef: tender.reference, userId: req.user.id, bidId: chosen.bidId, justification: departs ? justification : null },
+      update: { bidId: chosen.bidId, justification: departs ? justification : null } });
+    await auth.audit(req.user.id, 'evaluation.vote', { tender: tender.reference, bidId: chosen.bidId, departs }, req.ip);
+    const supporters = [...sameBid.map((v) => v.userId), req.user.id];
+    if (supporters.length < quorum) {
+      return res.status(202).json({ bidId: chosen.bidId, status: 'AWAITING_VOTES', votes: supporters.length, needed: quorum });
+    }
+    const endorsedBy = tender.committee.filter((m) => supporters.includes(m.userId)).map((m) => m.user.name).sort();
 
     // The full evaluation as recorded; its hash goes on the ledger with the award (3.5.6)
     const report = {
@@ -356,7 +411,7 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
       })),
       ranking: ranking.rows, recommendedBidId: ranking.recommendedBidId,
       decision: { bidId: chosen.bidId, departsFromRecommendation: departs, justification: departs ? justification : null,
-        decidedBy: req.user.name, decidedAt: now().toISOString() },
+        decidedBy: req.user.name, endorsedBy, decidedAt: now().toISOString() },
     };
     const hash = reportHash(report);
     await db.recommendation.create({ data: {
@@ -364,7 +419,7 @@ export function evaluationRoutes({ db, auth, ledger, ipfs, keys, officerIdentity
       justification: departs ? justification : null, report, reportHash: hash, decidedById: req.user.id,
     } });
     await auth.audit(req.user.id, 'evaluation.recommended', { tender: tender.reference, bidId: chosen.bidId, departs, reportHash: hash }, req.ip);
-    res.status(201).json({ bidId: chosen.bidId, departsFromRecommendation: departs, reportHash: hash });
+    res.status(201).json({ bidId: chosen.bidId, departsFromRecommendation: departs, reportHash: hash, endorsedBy });
   }));
 
   return r;

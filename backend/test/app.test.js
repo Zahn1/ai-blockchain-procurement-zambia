@@ -126,6 +126,20 @@ describe('3.5.3 Tender publication', () => {
     expect(calls).toHaveLength(0);
   });
 
+  test('takes a closing date and time (audit U3), and refuses one in the past or too far ahead', async () => {
+    const { app, calls } = fakes();
+    const at = new Date(Date.now() + 3 * 86_400_000);
+    at.setUTCSeconds(0, 0);
+    const res = await publish(app, { closesInMinutes: '', closingTime: at.toISOString() });
+    expect(res.status).toBe(201);
+    expect(res.body.closingTime).toBe(at.toISOString().replace(/\.\d{3}Z$/, 'Z'));
+    expect(calls[0].args[2]).toBe(res.body.closingTime);
+    for (const bad of [new Date(Date.now() - 60_000), new Date(Date.now() + 91 * 86_400_000), 'not a date']) {
+      const r = await publish(app, { reference: 'ZPPA/TEST/0002', closesInMinutes: '', closingTime: bad instanceof Date ? bad.toISOString() : bad });
+      expect(r.status).toBe(400);
+    }
+  });
+
   test('requires a document', async () => {
     const { app } = fakes();
     const res = await request(app).post('/api/tenders').set('authorization', officer.header).field('reference', 'ZPPA/TEST/0001')

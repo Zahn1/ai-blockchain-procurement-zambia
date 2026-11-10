@@ -10,6 +10,7 @@ import { createApp } from '../src/app.js';
 import { dbStore } from '../src/store.js';
 import { ifmisStandIn } from '../src/standins/services.js';
 import { ifmisClient } from '../src/ifmis.js';
+import { awardIdFor } from '../src/reconcile.js';
 import { db, resetDb, makeAuth, signedIn } from './helpers.js';
 
 class LedgerError extends Error {}
@@ -18,6 +19,7 @@ const HIGH_RISK = 70;
 function fakeLedger() {
   const awards = new Map();
   const milestones = new Map(); // `${award}/${ms}` -> milestone
+  const payments = new Map();
   const alerts = [];
   const calls = [];
   let block = 100;
@@ -35,13 +37,20 @@ function fakeLedger() {
       calls.push({ identity, fn, args });
       if (fn === 'AwardContract:MakeAward') {
         const [id, tenderId, bidId, amount, evalHash] = args;
+        if ([...awards.values()].some((a) => a.tenderId === tenderId)) throw new LedgerError(`tender ${tenderId} is AWARDED and cannot be awarded`);
         const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
         awards.set(id, { id, tenderId, bidId, amount, evalHash, status: 'AWARDED', awardedAt: at, standstillEnds: at, contractValue: amount, paidTotal: 0 });
         return tx();
       }
-      if (fn === 'AwardContract:SignContract') { awards.get(args[0]).status = 'SIGNED'; return tx(); }
+      if (fn === 'AwardContract:SignContract') {
+        const a = awards.get(args[0]);
+        if (a.status !== 'AWARDED') throw new LedgerError(`award ${args[0]} is already ${a.status}`);
+        Object.assign(a, { status: 'SIGNED', contractHash: args[1] });
+        return tx();
+      }
       if (fn === 'MilestoneContract:AddMilestone') {
         const [award, ms, amount, due] = args;
+        if (milestones.has(`${award}/${ms}`)) throw new LedgerError(`milestone ${ms} already exists`);
         milestones.set(`${award}/${ms}`, { id: ms, amount, due, status: 'PENDING', paid: 0 });
         return tx();
       }
@@ -51,6 +60,7 @@ function fakeLedger() {
         const m = milestones.get(`${award}/${ms}`);
         if (amount !== m.amount) throw new LedgerError(`the certificate certifies ${amount} ngwee, but milestone ${ms} is for ${m.amount} ngwee`);
         m.status = 'COMPLETED';
+        m.evidenceHash = args[2];
         return tx();
       }
       if (fn === 'MilestoneContract:RecordPayment') {
@@ -61,12 +71,26 @@ function fakeLedger() {
         if (reason) throw new LedgerError(reason);
         m.paid += amount;
         a.paidTotal += amount;
-        return tx();
+        const done = tx();
+        payments.set(args[2], { id: args[2], amount, ifmisRef: args[4], txId: done.txId, paidAt: new Date().toISOString() });
+        return done;
       }
       throw new Error(`unexpected ${fn}`);
     },
     async evaluate(_identity, fn, ...args) {
-      if (fn === 'AwardContract:ReadAward') return awards.get(args[0]);
+      if (fn === 'AwardContract:ReadAward') {
+        if (!awards.has(args[0])) throw new LedgerError(`award ${args[0]} does not exist`);
+        return awards.get(args[0]);
+      }
+      if (fn === 'MilestoneContract:GetMilestones') {
+        return [...milestones.entries()].filter(([k]) => k.startsWith(`${args[0]}/`))
+          .map(([, m]) => ({ id: m.id, amount: m.amount, dueDate: m.due, status: m.status, evidenceHash: m.evidenceHash }));
+      }
+      if (fn === 'MilestoneContract:ReadPayment') {
+        if (!payments.has(args[0])) throw new LedgerError(`payment ${args[0]} does not exist`);
+        return payments.get(args[0]);
+      }
+      if (fn === 'TenderContract:GetTenderHistory') return [{ txId: 'tx-award', tender: { status: 'AWARDED' } }];
       if (fn === 'AlertContract:GetAlertsForSubject') return alerts.filter((x) => x.subjectId === args[0]);
       if (fn === 'MilestoneContract:CheckPayable') {
         const [award, ms, amount] = args;
@@ -433,5 +457,61 @@ describe('Audit S5: uploads and request bodies', () => {
     expect(broken.body.error).toMatch(/not valid JSON/);
     const huge = await request(app).post('/api/auth/login').send({ email: 'x'.repeat(200 * 1024) });
     expect(huge.status).toBe(413);
+  });
+});
+
+describe('Audit C3: awarding and signing are safe to repeat', () => {
+  test('an award that reached the ledger but not the database is finished by trying again', async () => {
+    const { app, ledger } = makeApp();
+    const awardId = awardIdFor(REF);
+    await ledger.submit('officer1', 'AwardContract:MakeAward', awardId, REF, 'BID-A', 14_000_000, 'd'.repeat(64)); // the half-done step
+    const res = await request(app).post('/api/contracts/award').set(as(officer)).send({ reference: REF });
+    expect(res.status).toBe(201);
+    expect(res.body.awardId).toBe(awardId);
+    expect(ledger.calls.filter((c) => c.fn === 'AwardContract:MakeAward')).toHaveLength(2); // the retry was refused, then matched
+  });
+
+  test('a different award already on the ledger is not taken over', async () => {
+    const { app, ledger } = makeApp();
+    await ledger.submit('officer1', 'AwardContract:MakeAward', awardIdFor(REF), REF, 'BID-A', 99, 'd'.repeat(64));
+    expect((await request(app).post('/api/contracts/award').set(as(officer)).send({ reference: REF })).status).toBe(409);
+    expect(await db.contract.count()).toBe(0);
+  });
+
+  test('signing again after a half-done signature adds only the missing milestones', async () => {
+    const { app, ledger } = makeApp();
+    const award = await request(app).post('/api/contracts/award').set(as(officer)).send({ reference: REF });
+    const { awardId } = award.body;
+    const doc = Buffer.from('signed contract');
+    // The earlier attempt signed and added MS-1, then stopped
+    await ledger.submit('officer1', 'AwardContract:SignContract', awardId, (await import('../src/sealed.js')).sha256(doc));
+    const due = new Date(`${schedule[0].dueDate}T23:59:59+02:00`).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    await ledger.submit('officer1', 'MilestoneContract:AddMilestone', awardId, 'MS-1', 6_000_000, due);
+    const sign = (file) => request(app).post('/api/contracts/sign').set(as(officer)).field('awardId', awardId)
+      .field('inspectorId', inspectors[0].user.id).field('milestones', JSON.stringify(schedule)).attach('contract', file, 'contract.pdf');
+    expect((await sign(Buffer.from('another contract'))).status).toBe(409);
+    const res = await sign(doc);
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('SIGNED');
+    expect(res.body.milestones.map((m) => m.milestoneId)).toEqual(['MS-1', 'MS-2']);
+    expect(ledger.calls.filter((c) => c.fn === 'MilestoneContract:AddMilestone').map((c) => c.args[1])).toEqual(['MS-1', 'MS-2']);
+    expect(ledger.calls.filter((c) => c.fn === 'AwardContract:SignContract')).toHaveLength(1);
+  });
+});
+
+describe('Audit C3: certifying and paying are safe to repeat', () => {
+  test('a certificate already on the ledger, and a payment already recorded, are copied rather than refused', async () => {
+    const { app, ledger, instructions } = makeApp();
+    const awardId = await signed(app, ledger);
+    const certificate = Buffer.from('signed completion certificate');
+    const { sha256 } = await import('../src/sealed.js');
+    await ledger.submit('inspector1', 'MilestoneContract:CompleteMilestone', awardId, 'MS-1', sha256(certificate), 6_000_000, new Date().toISOString());
+    await ledger.submit('officer1', 'MilestoneContract:RecordPayment', awardId, 'MS-1', `PAY-${awardId}-MS-1`, 6_000_000, 'IFMIS-2026-009999');
+    const res = await certify(app, awardId);
+    expect(res.status).toBe(200);
+    expect(res.body.payment).toMatchObject({ status: 'PAID', ifmisRef: 'IFMIS-2026-009999' });
+    expect(instructions).toHaveLength(0); // nothing sent to IFMIS twice
+    const m = await db.milestone.findUnique({ where: { awardId_milestoneId: { awardId, milestoneId: 'MS-1' } } });
+    expect(m).toMatchObject({ paymentStatus: 'PAID', ifmisRef: 'IFMIS-2026-009999', certificateHash: sha256(certificate) });
   });
 });

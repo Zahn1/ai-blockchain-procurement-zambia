@@ -144,15 +144,27 @@ function Committee({ ev, reload }) {
   );
 }
 
+/** Where the bid's price stands: entered by one member, counted once a second member enters the same figure. */
+function priceNote(bid) {
+  const p = bid.price;
+  if (!p || p.status === 'NONE') return 'Read the price from the bid document. A second member then enters it too, to confirm it.';
+  if (p.status === 'CONFIRMED') return p.enteredBy && p.confirmedBy ? `Confirmed: entered by ${p.enteredBy} and checked by ${p.confirmedBy}.` : 'Confirmed.';
+  if (p.status === 'MISMATCH') return p.enteredByMe ? `Two members read different prices (yours: ${kwacha(p.myFigure)}). It counts once two members enter the same figure.`
+    : 'Two members read different prices. Read the bid document and enter the price you see.';
+  return p.enteredByMe ? `You entered ${kwacha(p.myFigure)}. Another member must enter the same figure to confirm it.`
+    : `${p.enteredBy ?? 'Another member'} has entered a price. Read it from the bid document yourself and enter it to confirm.`;
+}
+
 function ScoreBid({ ev, bid, reload, onClose }) {
-  const [price, setPrice] = useState(bid.priceNgwee ? String(bid.priceNgwee / 100) : '');
+  const [price, setPrice] = useState(bid.price?.status === 'CONFIRMED' && bid.priceNgwee ? String(bid.priceNgwee / 100) : '');
   const [score, setScore] = useState(bid.myScore?.technicalScore ?? '');
   const [comment, setComment] = useState(bid.myScore?.comment ?? '');
   const [run, busy, error, done] = useAction(reload);
   const locked = !!ev.recommendation;
+  const priceDone = locked || bid.price?.status === 'CONFIRMED' || (bid.price?.enteredByMe && bid.price.status === 'AWAITING_CONFIRMATION');
 
   return (
-    <Card title={`Evaluating ${bid.bidId}`} description={`Bidder code ${bid.supplierRef}. Your technical score is your own; the price is shared by the committee.`}
+    <Card title={`Evaluating ${bid.bidId}`} description={`Bidder code ${bid.supplierRef}. Your technical score is your own; the price is checked by two members.`}
       actions={<Button variant="ghost" onClick={onClose}>Close</Button>}>
       <div className="space-y-5">
         <Button variant="secondary" onClick={() => download(`/evaluation/bid-file?bidId=${encodeURIComponent(bid.bidId)}`)}>
@@ -160,10 +172,10 @@ function ScoreBid({ ev, bid, reload, onClose }) {
         </Button>
         <form className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_auto]"
           onSubmit={(e) => { e.preventDefault(); run(() => api('/evaluation/price', { body: { bidId: bid.bidId, priceKwacha: price } })); }}>
-          <Field label="Bid price (K)" id="price" hint="As stated in the bid document">
-            <Input id="price" type="number" min="0.01" step="0.01" required disabled={locked} value={price} onChange={(e) => setPrice(e.target.value)} />
+          <Field label="Bid price (K)" id="price" hint={priceNote(bid)}>
+            <Input id="price" type="number" min="0.01" step="0.01" required disabled={priceDone} value={price} onChange={(e) => setPrice(e.target.value)} />
           </Field>
-          <Button type="submit" variant="secondary" busy={busy} disabled={locked}>Save price</Button>
+          <Button type="submit" variant="secondary" busy={busy} disabled={priceDone}>Save price</Button>
         </form>
         <form className="space-y-3 border-t border-slate-200 pt-5"
           onSubmit={(e) => { e.preventDefault(); run(() => api('/evaluation/score', { body: { bidId: bid.bidId, technicalScore: Number(score), comment } })); }}>
@@ -176,7 +188,11 @@ function ScoreBid({ ev, bid, reload, onClose }) {
           <Button type="submit" busy={busy} disabled={locked}>Save my score</Button>
         </form>
         {error && <Message tone="error">{error}</Message>}
-        {done && <Message tone="success">Saved.</Message>}
+        {done && <Message tone={done.status === 'MISMATCH' ? 'warning' : 'success'}>{{
+          AWAITING_CONFIRMATION: 'Saved. Another member must enter the same price to confirm it.',
+          CONFIRMED: 'Saved. The price is confirmed by two members.',
+          MISMATCH: 'Saved, but it differs from the price another member entered. It counts once two members agree.',
+        }[done.status] ?? 'Saved.'}</Message>}
       </div>
     </Card>
   );
@@ -220,7 +236,9 @@ function Bids({ ev, reload }) {
           { key: 'supplierRef', label: 'Bidder code', mono: true },
           { key: 'submittedAt', label: 'Submitted', nowrap: true, render: (b) => when(b.submittedAt) },
           { key: 'integrity', label: 'Status', render: (b) => { const [label, tone] = integrity[b.integrity] ?? ['Sealed', 'default']; return <Badge tone={tone}>{label}</Badge>; } },
-          { key: 'price', label: 'Price', align: 'right', render: (b) => (b.priceNgwee ? kwacha(b.priceNgwee) : '–') },
+          { key: 'price', label: 'Price', align: 'right', render: (b) => (b.price && b.price.status !== 'CONFIRMED' && b.price.status !== 'NONE'
+            ? <Badge tone={b.price.status === 'MISMATCH' ? 'warning' : 'default'}>{b.price.status === 'MISMATCH' ? 'Figures differ' : 'To be confirmed'}</Badge>
+            : b.priceNgwee ? kwacha(b.priceNgwee) : '–') },
           { key: 'scores', label: 'Scores in', align: 'right', render: (b) => (b.integrity === 'MATCH' ? `${b.scoresIn} of ${ev.committee.length}` : '–') },
           ...(member ? [
             { key: 'mine', label: 'My score', align: 'right', render: (b) => b.myScore?.technicalScore ?? '–' },
@@ -256,9 +274,11 @@ function Recommendation({ ev, reload }) {
   const eligible = ev.ranking.rows.filter((r) => r.eligible);
   const [bidId, setBidId] = useState(ev.ranking.recommendedBidId ?? '');
   const [justification, setJustification] = useState('');
-  const [run, busy, error] = useAction(reload);
+  const [run, busy, error, done] = useAction(reload);
   const [confirm, dialog] = useConfirm();
   const rec = ev.recommendation;
+  const votes = ev.votes?.cast ?? [];
+  const needed = ev.votes?.needed ?? ev.quorum;
 
   if (rec) {
     return (
@@ -276,13 +296,19 @@ function Recommendation({ ev, reload }) {
   }
   if (!ev.me.onCommittee || !ev.bids.length || ev.bids.some((b) => !b.integrity)) return null;
   const departs = bidId && bidId !== ev.ranking.recommendedBidId;
+  const joining = votes.some((v) => v.bidId === bidId && !v.mine); // another member's vote, with its justification
 
   return (
-    <Card title="Make the recommendation" description="Once made, scores and prices are locked.">
+    <Card title="Make the recommendation" description={`${needed} members must vote for the same bid. Once made, scores and prices are locked.`}>
+      {votes.length > 0 && (
+        <ul className="mb-4 space-y-1 text-sm text-slate-700" aria-label="Votes so far">
+          {votes.map((v) => <li key={`${v.by}-${v.bidId}`}>{v.mine ? 'You' : v.by} voted for <span className="font-mono">{v.bidId}</span></li>)}
+        </ul>
+      )}
       <form className="space-y-4" onSubmit={async (e) => {
         e.preventDefault();
-        if (await confirm({ title: `Recommend ${bidId}?`, confirmLabel: 'Record recommendation',
-          body: 'The committee\'s recommendation is recorded with the full evaluation report. Scores and prices are then locked.' })) {
+        if (await confirm({ title: `Vote to recommend ${bidId}?`, confirmLabel: 'Record my vote',
+          body: `The recommendation is recorded, with the full evaluation report, once ${needed} members have voted for the same bid. Scores and prices are then locked.` })) {
           run(() => api('/evaluation/recommend', { body: { reference: ev.reference, bidId, justification } }));
         }
       }}>
@@ -293,13 +319,15 @@ function Recommendation({ ev, reload }) {
           </Select>
         </Field>
         {departs && (
-          <Field label="Justification" id="justification" hint={`${justification.trim().length} of at least ${MIN_JUSTIFICATION} characters`}>
-            <Textarea id="justification" rows={4} required minLength={MIN_JUSTIFICATION} value={justification} onChange={(e) => setJustification(e.target.value)} />
+          <Field label="Justification" id="justification" hint={joining ? 'Another member has written the justification for this bid. You may leave this empty to agree with it.'
+            : `${justification.trim().length} of at least ${MIN_JUSTIFICATION} characters`}>
+            <Textarea id="justification" rows={4} required={!joining} minLength={joining ? undefined : MIN_JUSTIFICATION} value={justification} onChange={(e) => setJustification(e.target.value)} />
           </Field>
         )}
         {departs && <Message tone="warning">This departs from the top-ranked bid ({ev.ranking.recommendedBidId}). A written justification is required and goes into the evaluation report.</Message>}
         {error && <Message tone="error">{error}</Message>}
-        <Button type="submit" busy={busy} disabled={!bidId || (departs && justification.trim().length < MIN_JUSTIFICATION)}>Record recommendation</Button>
+        {done?.status === 'AWAITING_VOTES' && <Message tone="success">Your vote is recorded: {done.votes} of {done.needed} members needed have voted for {done.bidId}.</Message>}
+        <Button type="submit" busy={busy} disabled={!bidId || (departs && justification.trim().length < MIN_JUSTIFICATION && !joining)}>Record my vote</Button>
       </form>
       {dialog}
     </Card>

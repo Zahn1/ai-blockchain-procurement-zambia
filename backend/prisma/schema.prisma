@@ -136,6 +136,12 @@ model Bid {
   plainHash   String?
   openedAt    DateTime?
   priceNgwee  BigInt? // bid price read from the opened document
+  // Four eyes on the price (audit C4): entered by one member, counted only once a different member confirms it.
+  // A different figure from another member is kept as a dispute until two members agree.
+  priceSetById       String?
+  priceConfirmedById String?
+  priceDisputedNgwee BigInt?
+  priceDisputedById  String?
   wrappedKey  String? // SHAMIR opening: the bid key wrapped with the tender's public key until opening
   scores      Score[]
 
@@ -172,6 +178,18 @@ model Score {
   updatedAt      DateTime @updatedAt
 
   @@id([bidId, userId])
+}
+
+/// One member's vote for the recommendation (audit C4). The recommendation is recorded once the tender's quorum of
+/// members have voted for the same bid.
+model RecommendationVote {
+  tenderRef     String
+  userId        String
+  bidId         String
+  justification String?
+  createdAt     DateTime @default(now())
+
+  @@id([tenderRef, userId])
 }
 
 /// The committee's award recommendation; a written justification is required if it departs from the top-ranked bid.
@@ -307,5 +325,8 @@ model AuditLog {
 model BidKey {
   bidId      String   @id
   wrappedKey String
+  // The bid's off-chain details (tender, company, IPFS CID, file name), saved with the key before the ledger
+  // submission, so the database row can be rebuilt if the server stops between the ledger and the database (audit C3)
+  bidInfo    Json?
   createdAt  DateTime @default(now())
 }
