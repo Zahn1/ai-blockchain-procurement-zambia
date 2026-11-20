@@ -22,10 +22,17 @@ const secretsFile = new URL('secrets.json', live);
 const secrets = fs.existsSync(secretsFile) ? JSON.parse(fs.readFileSync(secretsFile)) : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// A one-time code works once per 30 seconds per user, and run.mjs signs in the same accounts, so a refused code is
+// retried with the next one
+const nextCode = () => sleep(30000 - (Date.now() % 30000) + 250);
 async function signIn(email) {
   const post = async (p, body) => (await fetch(API + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
   const l = await post('/api/auth/login', { email, password: accounts[email] });
-  const s = l.token ? l : await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[email] }) });
+  let s = l.token ? l : await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[email] }) });
+  if (!s.token && /code is not valid/.test(s.error ?? '')) {
+    await nextCode();
+    s = await post('/api/auth/code', { stepToken: l.stepToken, code: await generate({ secret: secrets[email] }) });
+  }
   if (!s.token) throw new Error(`${email}: could not sign in`);
   return s.token;
 }

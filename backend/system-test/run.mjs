@@ -61,7 +61,12 @@ async function signIn(email) {
     fs.writeFileSync(secretsFile, JSON.stringify(secrets, null, 2), { mode: 0o600 });
     return (await post('/api/auth/setup', null, { stepToken: l.data.stepToken, code: await code(email) })).data;
   }
-  const s = await post('/api/auth/code', null, { stepToken: l.data.stepToken, code: await code(email) });
+  let s = await post('/api/auth/code', null, { stepToken: l.data.stepToken, code: await code(email) });
+  // Another process (e.g. demo-tour.mjs) may have just used this 30-second code: it works only once, so wait for the next
+  if (s.status === 401 && /code is not valid/.test(s.data?.error ?? '')) {
+    lastStep[email] = Math.floor(Date.now() / 30000);
+    s = await post('/api/auth/code', null, { stepToken: l.data.stepToken, code: await code(email) });
+  }
   if (s.status !== 200) throw new Error(`${email}: ${JSON.stringify(s.data)}`);
   return s.data;
 }
