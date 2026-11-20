@@ -1,50 +1,282 @@
+Back end tests (Jest + Supertest), run with: cd backend && npm test -- --runInBand
+Date: 20 November 2026 (after the system-audit fixes)
 
-> procurement-backend@0.1.0 test
-> node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --coverage --coverageReporters=text-summary --coverageReporters=text
+PASS test/app.test.js
+  ✓ 3.5.3 Tender publication › stores the document on IPFS and records its hash on the ledger as the officer
+  ✓ 3.5.3 Tender publication › keeps the title off the ledger
+  ✓ 3.5.3 Tender publication › rejects invalid input {"reference":"a b"}
+  ✓ 3.5.3 Tender publication › rejects invalid input {"estValueKwacha":"0"}
+  ✓ 3.5.3 Tender publication › rejects invalid input {"closesInMinutes":"0"}
+  ✓ 3.5.3 Tender publication › rejects invalid input {"title":"Pens"}
+  ✓ 3.5.3 Tender publication › rejects invalid input {"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+  ✓ 3.5.3 Tender publication › takes a closing date and time (audit U3), and refuses one in the past or too far ahead
+  ✓ 3.5.3 Tender publication › the tender list can be paged with ?page= (audit C5), and is a plain list without
+  ✓ 3.5.3 Tender publication › requires a document
+  ✓ 3.5.3 Tender publication › verification detects a changed document
+  ✓ 3.5.4 Encrypted bid submission › encrypts the bid, stores only ciphertext on IPFS and records its hash as the gateway
+  ✓ 3.5.4 Encrypted bid submission › returns a receipt with the ledger transaction and a signature
+  ✓ 3.5.4 Encrypted bid submission › a late bid is refused with the ledger reason and no key is kept
+  ✓ 3.5.4 Encrypted bid submission › requires a file and a valid tender
+  ✓ 3.5.1 Roles on tenders and bids › publishing needs a signed-in officer
+  ✓ 3.5.1 Roles on tenders and bids › bidding needs a signed-in bidder
+  ✓ 3.5.1 Roles on tenders and bids › a bidder cannot bid under another supplier's pseudonym
+  ✓ 3.5.1 Roles on tenders and bids › a suspended officer is refused at once, even with a valid session
+  ✓ 3.5.1 Roles on tenders and bids › publishing and bidding are written to the audit log
+  ✓ Receipt verification › a genuine receipt verifies
+  ✓ Receipt verification › changing bidId breaks the signature
+  ✓ Receipt verification › changing cipherHash breaks the signature
+  ✓ Receipt verification › changing submittedAt breaks the signature
+  ✓ Receipt verification › changing block breaks the signature
+  ✓ Receipt verification › a receipt signed by another key fails
+  ✓ Receipt verification › the API endpoint reports validity
+  ✓ 3.5.2 Bidding needs a verified company › a bidder whose company tax clearance has expired cannot bid
+PASS test/auth.test.js
+  ✓ Password and one-time code › first sign-in asks for authenticator set-up with a QR code
+  ✓ Password and one-time code › a correct code completes set-up and gives a session
+  ✓ Password and one-time code › the authenticator secret is stored encrypted
+  ✓ Password and one-time code › later sign-ins need a code, and each code works only once
+  ✓ Password and one-time code › a wrong code is refused
+  ✓ Password and one-time code › the password step alone never gives access
+  ✓ Password and one-time code › the code step expires after 5 minutes
+  ✓ Password only, while the second step is switched off (TWO_FACTOR=off) › the password alone gives a session
+  ✓ Password only, while the second step is switched off (TWO_FACTOR=off) › a wrong password is still refused and counts towards the lockout
+  ✓ Password only, while the second step is switched off (TWO_FACTOR=off) › with the second step on, a password alone still gives no session
+  ✓ Wrong passwords and lockout › the same message is given for an unknown email and a wrong password
+  ✓ Wrong passwords and lockout › five wrong passwords lock the account for 15 minutes
+  ✓ Wrong passwords and lockout › an unknown email still costs a password comparison, so the reply time does not give it away (audit S6)
+  ✓ Wrong passwords and lockout › failed attempts and the lockout are written to the audit log
+  ✓ Suspension › a suspended user cannot sign in
+  ✓ Suspension › suspension ends an existing session at once
+  ✓ Administrator › creates a procuring entity and an officer in it
+  ✓ Administrator › cannot create bidders, who must register and be verified against PACRA and ZRA (3.5.2)
+  ✓ Administrator › rejects invalid user {"email":"bad","name":"X","role":"OFFICER","password":"starting-pass-1"}
+  ✓ Administrator › rejects invalid user {"email":"a@b.zm","name":"X","role":"KING","password":"starting-pass-1"}
+  ✓ Administrator › rejects invalid user {"email":"a@b.zm","name":"X","role":"REGULATOR","password":"short"}
+  ✓ Administrator › rejects invalid user {"email":"a@b.zm","name":"X","role":"OFFICER","password":"starting-pass-1"}
+  ✓ Administrator › changes a role and suspends and reactivates a user
+  ✓ Administrator › cannot suspend themselves or drop their own administrator role
+  ✓ Administrator › suspends a procuring entity
+  ✓ Administrator › resetting a lost authenticator makes the user set it up again
+  ✓ Administrator › a OFFICER cannot use the admin screens
+  ✓ Administrator › a SUPPLIER cannot use the admin screens
+  ✓ Administrator › a REGULATOR cannot use the admin screens
+  ✓ Administrator › a COMMITTEE cannot use the admin screens
+  ✓ Administrator › a INSPECTOR cannot use the admin screens
+  ✓ Administrator › sees the audit log
+  ✓ Audit S4: sessions end on the server, and passwords can be changed › signing out ends the session on the server at once
+  ✓ Audit S4: sessions end on the server, and passwords can be changed › changing the password needs the current one and the strength rule; other sessions end
+  ✓ Audit S4: sessions end on the server, and passwords can be changed › suspending a user ends their sessions
+  ✓ Audit U2: a forgotten password › the administrator sets a temporary password; the user must change it before anything else
+  ✓ Audit U2: a forgotten password › a temporary password must meet the strength rule, and not for your own account
+  ✓ Audit C5 and C6: paging, and the audit log's filters › users come one page at a time with ?page=, and as a plain list without
+  ✓ Audit C5 and C6: paging, and the audit log's filters › the audit log filters by user, action and date, with paging
+PASS test/bid-keys.test.js
+  ✓ a stored key comes back exactly, and is wrapped (not stored in the clear)
+  ✓ many bids at the same moment all keep their keys
+  ✓ a deleted key is gone, and deleting twice is harmless
+  ✓ the old JSON file is imported once, keeps existing rows and is renamed, not deleted
+PASS test/contracts.test.js
+  ✓ Award › awards the recommended bid, with the evaluation report hash on the ledger
+  ✓ Award › only an officer can award
+  ✓ The smart contract encodes the milestones, amounts and payment schedule › signing records the contract hash and each milestone with its amount and due date
+  ✓ The smart contract encodes the milestones, amounts and payment schedule › rejects an invalid schedule 0
+  ✓ The smart contract encodes the milestones, amounts and payment schedule › rejects an invalid schedule 1
+  ✓ The smart contract encodes the milestones, amounts and payment schedule › rejects an invalid schedule 2
+  ✓ The smart contract encodes the milestones, amounts and payment schedule › rejects an invalid schedule 3
+  ✓ The smart contract encodes the milestones, amounts and payment schedule › the inspector must be an active inspector
+  ✓ An authorised inspector certifies completion › the certificate is signed with the inspector's own ledger identity and checked against the milestone amount
+  ✓ An authorised inspector certifies completion › only the inspector assigned to the contract can certify
+  ✓ An authorised inspector certifies completion › a milestone is certified once
+  ✓ Payment through IFMIS › a valid certificate on a contract not flagged as high risk is paid, and the IFMIS reference goes on the ledger
+  ✓ Payment through IFMIS › a contract flagged as high risk is not paid: no instruction goes to IFMIS
+  ✓ Payment through IFMIS › a held payment goes through once the regulator decides to monitor or clear the alert
+  ✓ Payment through IFMIS › an alert on the tender also holds payment; a low score does not
+  ✓ Payment through IFMIS › IFMIS gives the same reference if an instruction is sent twice
+  ✓ Payment through IFMIS › a paid milestone cannot be paid again
+  ✓ IFMIS stand-in › keeps its records, so payment references carry on after a restart instead of repeating
+  ✓ 3.5.7 AI scoring of contract events › the tender is scored when it is awarded, and the contract is scored before any payment
+  ✓ 3.5.7 AI scoring of contract events › an award still goes ahead if scoring fails
+  ✓ Audit S2: officers act only on their own procuring entity's contracts › another entity's officer cannot award, see, sign or pay
+  ✓ Audit S2: officers act only on their own procuring entity's contracts › a regulator, who has no procuring entity, stays read-only and cannot award
+  ✓ Audit S9: payments fail closed when the AI risk check is unavailable › a certified milestone is held, not paid, and nothing goes to IFMIS
+  ✓ Audit S9: payments fail closed when the AI risk check is unavailable › the officer retries once the service is back: the contract is scored again and paid
+  ✓ Audit S9: payments fail closed when the AI risk check is unavailable › a tender whose scoring failed at award is scored before payment
+  ✓ Audit S5: uploads and request bodies › a file type outside the allow-list is refused with 415
+  ✓ Audit S5: uploads and request bodies › a file over 10 MB is refused with 413
+  ✓ Audit S5: uploads and request bodies › broken JSON is a 400, not a server error, and a huge body is a 413
+  ✓ Audit C3: awarding and signing are safe to repeat › an award that reached the ledger but not the database is finished by trying again
+  ✓ Audit C3: awarding and signing are safe to repeat › a different award already on the ledger is not taken over
+  ✓ Audit C3: awarding and signing are safe to repeat › signing again after a half-done signature adds only the missing milestones
+  ✓ Audit C3: certifying and paying are safe to repeat › a certificate already on the ledger, and a payment already recorded, are copied rather than refused
+PASS test/dashboard.test.js
+  ✓ an officer sees open tenders, tenders awaiting evaluation, contracts, held payments and value awarded
+  ✓ a bidder sees only their own bids, wins and payments
+  ✓ a regulator sees unreviewed, high-risk and referred alerts from the ledger
+  ✓ a bidder's bid list shows where each bid stands, and only their own
+  ✓ the dashboard needs signing in
+PASS test/demo.test.js
+  ✓ Presentation mode › is off by default: nothing is issued
+  ✓ Presentation mode › an outsider is not told whether it is on (audit S8)
+  ✓ Presentation mode › only an administrator who is logged in can use it
+  ✓ Presentation mode › issues working sessions for the named demo accounts only, and audits each one
+  ✓ Presentation mode › a suspended demo account is not logged in
+PASS test/evaluation.test.js
+  ✓ Scoring method › averages technical scores, scores price against the lowest, and combines 70/30
+  ✓ Scoring method › a cheap bid below the pass mark does not set the financial benchmark
+  ✓ Scoring method › a bid exactly at the pass mark is eligible
+  ✓ Scoring method › no eligible bid means no recommendation
+  ✓ Scoring method › the report hash does not depend on key order
+  ✓ Committee › each committee user gets their own ledger identity, and no identity is shared
+  ✓ Committee › the officer must appoint at least the quorum of committee users
+  ✓ Committee › only appointed members can see or act on the evaluation
+  ✓ Tenders to evaluate › a member sees only the tenders they are appointed to, with where each stands
+  ✓ Opening: after closing, with the committee members' digital signatures › approval before the closing time is refused by the ledger
+  ✓ Opening: after closing, with the committee members' digital signatures › each member signs the approval with their own ledger identity
+  ✓ Opening: after closing, with the committee members' digital signatures › bids cannot be opened until the quorum has signed
+  ✓ Opening: after closing, with the committee members' digital signatures › on opening, each bid is checked against its ledger hash and its opened hash is recorded
+  ✓ Opening: after closing, with the committee members' digital signatures › a bid whose stored file was altered is not opened and is flagged
+  ✓ Scores and the recommended award › records each member's technical score and the bid price; the financial score is calculated
+  ✓ Scores and the recommended award › rejects an invalid score {"technicalScore":101,"comment":"x"}
+  ✓ Scores and the recommended award › rejects an invalid score {"technicalScore":7.5,"comment":"x"}
+  ✓ Scores and the recommended award › rejects an invalid score {"technicalScore":70,"comment":" "}
+  ✓ Scores and the recommended award › a recommendation waits until every member has scored every bid
+  ✓ Scores and the recommended award › recommending the top-ranked bid needs no justification
+  ✓ Scores and the recommended award › departing from the recommended award requires a written justification
+  ✓ Scores and the recommended award › a bid below the technical pass mark cannot be recommended
+  ✓ Scores and the recommended award › after the recommendation, scores can no longer change
+  ✓ Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on) › appointing the committee splits the opening key and removes the back end's copies of the bid keys
+  ✓ Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on) › bids arriving after the split are wrapped for the committee too
+  ✓ Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on) › each member collects their share once; it cannot be issued again
+  ✓ Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on) › the committee cannot be changed once the key is split
+  ✓ Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on) › approvals on the ledger are not enough: opening needs the quorum's key shares
+  ✓ Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on) › a share must be the member's own, given after they approved
+  ✓ Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on) › with the quorum's shares the bids open, can be read, and the shares are dropped
+  ✓ Key splitting among the committee (FR-BID-07, SHAMIR_OPENING=on) › with the setting off, nothing changes: the back end opens with its own key
+  ✓ Audit S1: the bid list stays private › before closing, the public and bidders see no bid list and no count; a bidder sees only its own bid
+  ✓ Audit S1: the bid list stays private › after closing, the public sees only how many bids came in
+  ✓ Audit S1: the bid list stays private › the publishing entity's officer, the appointed committee and regulators see the bids; others do not
+  ✓ Audit S1: the bid list stays private › an invalid session is refused rather than treated as the public
+  ✓ Audit S2: officers act only on their own procuring entity's tenders › another entity's officer cannot appoint the committee, view, open bids or read a bid file
+  ✓ Audit S2: officers act only on their own procuring entity's tenders › the list of tenders to evaluate shows only the officer's own entity
+  ✓ Audit S2: officers act only on their own procuring entity's tenders › an officer with no procuring entity cannot act on any tender
+  ✓ Audit C1: only real tampering fails a bid at opening › a bid IPFS cannot return just now stays sealed, and opening again opens it
+  ✓ Audit C1: only real tampering fails a bid at opening › a bid whose key cannot be loaded stays sealed instead of failing
+  ✓ Audit C1: only real tampering fails a bid at opening › a decryption tag that does not check out is tampering
+  ✓ Audit C1: only real tampering fails a bid at opening › if the ledger already recorded an opening, retrying does not submit it again
+  ✓ Audit C3: a bid that reached the ledger but not the database is rebuilt › the bidder's retry repairs it, and the rebuilt bid opens
+  ✓ Audit C3: a bid that reached the ledger but not the database is rebuilt › the administrator's reconcile route repairs openings, is safe to repeat, and is admin-only
+  ✓ Audit C3: a bid that reached the ledger but not the database is rebuilt › publishing again with the same document finishes a half-done publication; a different one is refused
+  ✓ Audit C4: four eyes on prices, and the quorum on the recommendation › a price counts only once a second member confirms the same figure
+  ✓ Audit C4: four eyes on prices, and the quorum on the recommendation › a different figure is flagged, not overwritten, until two members agree
+  ✓ Audit C4: four eyes on prices, and the quorum on the recommendation › a recommendation is not made on unconfirmed prices
+  ✓ Audit C4: four eyes on prices, and the quorum on the recommendation › one member alone cannot make the recommendation; votes for different bids do not add up
+PASS test/oversight.test.js
+  ✓ Regulators review each alert › lists every alert on the ledger, unreviewed first
+  ✓ Regulators review each alert › only regulators can see or decide alerts
+  ✓ A decision with its reason, and its hash on the ledger › records the decision and reason, and puts the decision record's hash on the ledger, signed by the regulator
+  ✓ A decision with its reason, and its hash on the ledger › a changed reason would no longer match the hash on the ledger
+  ✓ A decision with its reason, and its hash on the ledger › rejects {"decision":"IGNORE"}
+  ✓ A decision with its reason, and its hash on the ledger › rejects {"reason":"Fine."}
+  ✓ A decision with its reason, and its hash on the ledger › the ledger decides which decisions may follow: cleared is final
+  ✓ The complete history of a procurement › runs from tender publication to final payment, in time order, with ledger transactions
+  ✓ The complete history of a procurement › can be found from the award ID, as alerts on a contract give it
+  ✓ The complete history of a procurement › only regulators can see the history
+  ✓ Regulator ledger identities › each regulator gets their own enrolled ledger identity
+PASS test/protection.test.js
+  ✓ Security headers › are sent on API responses and pages, and the server does not name itself
+  ✓ Security headers › a Content-Security-Policy allows only this site's own scripts (audit S4)
+  ✓ Security headers › the old prototype pages are served only in presentation mode, with their own policy (audit U6)
+  ✓ Security headers › HSTS is only sent over HTTPS
+  ✓ Per-address limits › sign-in attempts beyond the limit are refused with 429 and a wait time
+  ✓ Per-address limits › registration has its own limit
+  ✓ Per-address limits › expired entries are swept away, so the table does not grow for ever (audit S6)
+  ✓ Per-address limits › behind a proxy, TRUST_PROXY makes each client count separately
+  ✓ Per-address limits › the count starts again after the window
+PASS test/public.test.js
+  ✓ Search without signing in › finds tenders, contracts and payments
+  ✓ Search without signing in › searching "laptops" finds 1 tender(s), 1 contract(s), 1 payment(s)
+  ✓ Search without signing in › searching "Alpha Computers" finds 0 tender(s), 1 contract(s), 1 payment(s)
+  ✓ Search without signing in › searching "IFMIS-2026-000042" finds 0 tender(s), 0 contract(s), 1 payment(s)
+  ✓ Search without signing in › searching "nothing like this" finds 0 tender(s), 0 contract(s), 0 payment(s)
+  ✓ Search without signing in › a company that only bid is not matched to a contract it did not win
+  ✓ Search without signing in › a bidder code is not searchable and is never returned (audit S1)
+  ✓ Search without signing in › shows no personal data
+  ✓ Check any published record against its hash on the ledger › a genuine tender document matches
+  ✓ Check any published record against its hash on the ledger › a genuine tender addendum matches
+  ✓ Check any published record against its hash on the ledger › a genuine signed contract matches
+  ✓ Check any published record against its hash on the ledger › a genuine completion certificate matches
+  ✓ Check any published record against its hash on the ledger › an altered document does not match
+  ✓ Check any published record against its hash on the ledger › a milestone without a certificate cannot be checked
+  ✓ Open data in OCDS › is a release package with the tender, award, contract, milestones and payments
+  ✓ Open data in OCDS › includes amendments from the tender's ledger history
+  ✓ Open data in OCDS › publishes document hashes so anyone can check them
+  ✓ Open data in OCDS › contains no bid contents or personal data
+  ✓ Open data in OCDS › the full download includes every procurement
+  ✓ Files the public can fetch › the tender document
+  ✓ Files the public can fetch › a bid, only as its encrypted file
+  ✓ Files the public can fetch › a signed contract
+  ✓ Files the public can fetch › a completion certificate
+PASS test/reports-notify.test.js
+  ✓ Notifications for key events › tender publication: every active user of a verified supplier gets an e-mail, and an SMS if they gave a number
+  ✓ Notifications for key events › bid receipt: the bidder gets the bid ID and ledger transaction
+  ✓ Notifications for key events › contract award and payment: only the winning company is told
+  ✓ Notifications for key events › a failed e-mail is logged and never undoes the action
+  ✓ Notifications for key events › mobile numbers must be in international format
+  ✓ Reports in PDF and spreadsheet formats › the procurement report lists each tender with its buyer, bids, status and awardee
+  ✓ Reports in PDF and spreadsheet formats › the payment report lists each payment with its supplier and IFMIS reference
+  ✓ Reports in PDF and spreadsheet formats › the alert report lists alerts, highest score first, with the latest decision and reason
+  ✓ Reports in PDF and spreadsheet formats › PDF and XLSX files are produced from the same rows
+  ✓ Reports in PDF and spreadsheet formats › the procurement report as pdf for a OFFICER: 200
+  ✓ Reports in PDF and spreadsheet formats › the payments report as xlsx for a OFFICER: 200
+  ✓ Reports in PDF and spreadsheet formats › the alerts report as pdf for a REGULATOR: 200
+  ✓ Reports in PDF and spreadsheet formats › the alerts report as xlsx for a OFFICER: 403
+  ✓ Reports in PDF and spreadsheet formats › the payments report as pdf for a SUPPLIER: 403
+  ✓ Reports in PDF and spreadsheet formats › reports need signing in
+PASS test/risk.test.js
+  ✓ Scoring events › an awarded tender is described to the model the way it was trained
+  ✓ Scoring events › a contract is described from the ledger: payments, completion and lateness
+  ✓ Scoring events › below the threshold nothing goes on the ledger
+  ✓ Alerts at the threshold › raises the alert on the ledger as the AI service, with the hash of the stored explanation
+  ✓ Alerts at the threshold › the same model does not raise a second alert on the same subject
+  ✓ Alerts at the threshold › if the AI service is down, nothing is raised, the failure is logged and no error escapes
+PASS test/shamir.test.js
+  ✓ Wrapping bid keys for the tender › a bid key wrapped with the public key comes back only with the private key
+  ✓ Wrapping bid keys for the tender › a changed wrapped key is detected
+  ✓ Splitting the opening key among the committee › any quorum of shares rebuilds the key; fewer do not
+  ✓ Splitting the opening key among the committee › a quorum of 3 is not met by 2 shares, even though combining them gives a key
+  ✓ Splitting the opening key among the committee › shares from another tender do not rebuild this one
+  ✓ Splitting the opening key among the committee › a share reads back as tender, number and bytes; anything else is refused
+PASS test/standins.test.js
+  ✓ GET /sms/api/messages without the key is refused
+  ✓ POST /sms/api/messages without the key is refused
+  ✓ POST /ifmis/api/payment-instructions without the key is refused
+  ✓ GET /pacra/api/companies/120260000101 without the key is refused
+  ✓ GET /zra/api/taxpayers/1000000101 without the key is refused
+  ✓ a wrong key is refused, the right one is answered
+  ✓ in presentation mode the SMS inbox can be read without the key, but nothing can be sent
+  ✓ the back end's own clients send the key
+PASS test/supplier.test.js
+  ✓ Registration with PACRA and ZRA checks › a company that PACRA and ZRA both confirm is registered and can sign in as a bidder
+  ✓ Registration with PACRA and ZRA checks › the supplier record is keyed to its PACRA registration number
+  ✓ Registration with PACRA and ZRA checks › refused: unknown company, and nothing is created
+  ✓ Registration with PACRA and ZRA checks › refused: company deregistered at PACRA, and nothing is created
+  ✓ Registration with PACRA and ZRA checks › refused: tax clearance expired, and nothing is created
+  ✓ Registration with PACRA and ZRA checks › refused: no tax clearance, and nothing is created
+  ✓ Registration with PACRA and ZRA checks › refused: unknown TPIN, and nothing is created
+  ✓ Registration with PACRA and ZRA checks › refused: TPIN of another company, and nothing is created
+  ✓ Registration with PACRA and ZRA checks › a company can register only once
+  ✓ Registration with PACRA and ZRA checks › checks the form {"pacraNumber":"1234"}
+  ✓ Registration with PACRA and ZRA checks › checks the form {"tpin":"12"}
+  ✓ Registration with PACRA and ZRA checks › checks the form {"email":"not-an-email"}
+  ✓ Registration with PACRA and ZRA checks › checks the form {"password":"short"}
+  ✓ Registration with PACRA and ZRA checks › if PACRA or ZRA cannot be reached, nothing is created and the supplier is told to retry
+  ✓ Dates follow Zambian time › a clearance valid until 30 June lasts until 23:59 that day in Lusaka
+  ✓ Staying verified › a verified company with tax clearance in date may bid
+  ✓ Staying verified › a company whose tax clearance has since expired may not bid
+  ✓ Staying verified › a suspended company may not bid
+  ✓ Staying verified › the administrator re-verifies a company and suspends it if ZRA no longer confirms it
+  ✓ Staying verified › re-verification restores a company once it checks out again
+  ✓ Staying verified › only the administrator sees the supplier list
 
-(node:22689) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
-(Use `node --trace-warnings ...` to show where the warning was created)
-
-=============================== Coverage summary ===============================
-Statements   : 88.77% ( 1336/1505 )
-Branches     : 76.89% ( 699/909 )
-Functions    : 87.39% ( 326/373 )
-Lines        : 93.11% ( 1122/1205 )
-================================================================================
------------------------|---------|----------|---------|---------|-------------------------------
-File                   | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s             
------------------------|---------|----------|---------|---------|-------------------------------
-All files              |   88.77 |    76.89 |   87.39 |   93.11 |                               
- src                   |    88.5 |    76.47 |   87.07 |   92.83 |                               
-  app.js               |   88.34 |       75 |   83.33 |   91.95 | 75,80-87,156-157              
-  auth-routes.js       |   84.03 |    72.11 |   79.16 |   94.31 | 44-45,98,105,123              
-  auth.js              |   93.54 |    86.11 |   94.44 |   98.71 | 30                            
-  config.js            |     100 |      100 |     100 |     100 |                               
-  contract-routes.js   |    82.8 |    73.86 |   82.14 |   90.32 | 79-82,88-90,94-95,165-167,198 
-  dashboard-routes.js  |   72.09 |    66.66 |   65.38 |   72.97 | 38-54,68-72                   
-  evaluation-routes.js |   93.63 |    81.88 |   97.26 |   98.02 | 52-54,220,241                 
-  evaluation.js        |     100 |      100 |     100 |     100 |                               
-  ifmis.js             |    87.5 |       80 |     100 |   85.71 | 12                            
-  notify.js            |   93.02 |    55.55 |      95 |   97.14 | 40                            
-  oversight-routes.js  |   92.45 |    62.96 |   86.36 |   97.46 | 33,79                         
-  public-routes.js     |   96.15 |    73.11 |     100 |   98.85 | 84                            
-  receipt.js           |      90 |       50 |     100 |    87.5 | 20                            
-  registries.js        |   96.96 |       90 |     100 |     100 | 20-33                         
-  reports.js           |   94.33 |    77.77 |     100 |    98.8 | 73                            
-  risk.js              |    87.5 |    57.14 |      80 |    87.5 | 13-19                         
-  sealed.js            |   36.36 |        0 |   33.33 |   36.84 | 36-44,51-87                   
-  shamir.js            |     100 |    83.33 |     100 |     100 | 62                            
-  store.js             |      50 |        0 |      50 |   57.14 | 19-23                         
-  supplier-routes.js   |   85.07 |    74.07 |      75 |    92.3 | 23-26,69-70                   
- src/standins          |   92.72 |    81.25 |    92.3 |   97.77 |                               
-  registry-data.js     |     100 |      100 |     100 |     100 |                               
-  services.js          |   92.45 |    81.25 |    92.3 |   97.67 | 41                            
- test                  |     100 |      100 |     100 |     100 |                               
-  helpers.js           |     100 |      100 |     100 |     100 |                               
------------------------|---------|----------|---------|---------|-------------------------------
-
-Test Suites: 11 passed, 11 total
-Tests:       189 passed, 189 total
-Snapshots:   0 total
-Time:        21.669 s, estimated 23 s
-Ran all test suites.
+Test Suites: 15 passed, 15 total
+Tests:       261 passed, 0 failed, 261 total

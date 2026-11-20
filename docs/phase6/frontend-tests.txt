@@ -1,340 +1,110 @@
 
- RUN  v2.1.8 /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend
-      Coverage enabled with v8
+ RUN  v4.1.12 ~/procurement/frontend
 
-stderr | src/__tests__/shell.test.jsx > sign-in starts with email and password, and links to registration and the public portal
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+ ✓ src/__tests__/tenders-bids.test.jsx > tender stage in words > closing 2026-11-20T09:36:44.878Z, ledger undefined → Open for bids 2ms
+ ✓ src/__tests__/tenders-bids.test.jsx > tender stage in words > closing 2026-11-20T07:36:44.878Z, ledger undefined → Closed 0ms
+ ✓ src/__tests__/tenders-bids.test.jsx > tender stage in words > closing 2026-11-20T07:36:44.878Z, ledger { status: 'PUBLISHED', openingApproved: true } → Bids opened 0ms
+ ✓ src/__tests__/tenders-bids.test.jsx > tender stage in words > closing 2026-11-20T07:36:44.878Z, ledger { status: 'AWARDED' } → Awarded 0ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > stages in words > evaluation: the next thing that has to happen 2ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > stages in words > contract: standstill, held payment, completed 4ms
+ ✓ src/__tests__/admin.test.jsx > users > bidders and the administrator's own role cannot be changed here 212ms
+ ✓ src/__tests__/public-register.test.jsx > public portal, signed out > searches tenders, contracts and payments; companies are named 179ms
+ ✓ src/__tests__/account.test.jsx > signing out tells the server, then shows the sign-in page 230ms
+ ✓ src/__tests__/tenders-bids.test.jsx > officer > sees the tender register and can filter to open tenders 171ms
+ ✓ src/__tests__/oversight-reports.test.jsx > risk alerts > unreviewed alerts come first, with the AI's reasons in plain words 250ms
+ ✓ src/__tests__/accessibility.test.jsx > sign-in 258ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > committee member > approves opening, which is signed on the ledger 293ms
+ ✓ src/__tests__/account.test.jsx > My account changes the password with the current one; the two new ones must match 102ms
+ ✓ src/__tests__/account.test.jsx > with a temporary password, only the change-password page is shown 82ms
+ ✓ src/__tests__/public-register.test.jsx > public portal, signed out > "Check certificate" opens the document check with the record filled in, and a mismatch is reported 165ms
+ ✓ src/__tests__/public-register.test.jsx > public portal, signed out > open data explains what is and is not published 17ms
+ ✓ src/__tests__/public-register.test.jsx > bidder registration > passwords must match before anything is sent 61ms
+ ✓ src/__tests__/oversight-reports.test.jsx > risk alerts > offers only the decisions the ledger allows next 106ms
+ ✓ src/__tests__/tenders-bids.test.jsx > officer > publishes a tender with its document, a closing date and time, and value in kwacha (audit U3) 172ms
+ ✓ src/__tests__/public-register.test.jsx > bidder registration > a company PACRA or ZRA cannot confirm is refused, with the reasons 113ms
+ ✓ src/__tests__/public-register.test.jsx > bidder registration > a verified company gets its ledger code 64ms
+ ✓ src/__tests__/admin.test.jsx > users > suspending a user is sent to the server and confirmed 158ms
+ ✓ src/__tests__/account.test.jsx > the sign-in page says what to do about a forgotten password 33ms
+ ✓ src/__tests__/account.test.jsx > an administrator sets a temporary password for a user 202ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > committee member > cannot open bids before the quorum, and sees the integrity result after opening 220ms
+ ✓ src/__tests__/tenders-bids.test.jsx > officer > in presentation mode, a tender can close in a few minutes 217ms
+ ✓ src/__tests__/oversight-reports.test.jsx > risk alerts > a decision needs a reason of 20 characters and is recorded on the ledger 262ms
+ ✓ src/__tests__/accessibility.test.jsx > officer dashboard 361ms
+ ✓ src/__tests__/admin.test.jsx > users > a new procurement officer needs an entity; bidders cannot be added here 253ms
+ ✓ src/__tests__/admin.test.jsx > bidders and entities > an expired tax clearance stands out, and checking again shows why a company is suspended 86ms
+ ✓ src/__tests__/oversight-reports.test.jsx > procurement history > is grouped by day, with amounts in kwacha and each step's ledger transaction 62ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > committee member > records their own technical score with a comment 197ms
+ ✓ src/__tests__/tenders-bids.test.jsx > officer > a ledger refusal is shown as such 116ms
+ ✓ src/__tests__/tenders-bids.test.jsx > officer > sees the list of sealed bids on its own tender 52ms
+ ✓ src/__tests__/tenders-bids.test.jsx > officer > cannot reach the bid form 31ms
+ ✓ src/__tests__/oversight-reports.test.jsx > reports > each role sees only the reports it may download 136ms
+ ✓ src/__tests__/oversight-reports.test.jsx > reports > downloads the chosen format 77ms
+ ✓ src/__tests__/admin.test.jsx > bidders and entities > adds a procuring entity 86ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > committee member > the top-ranked bid is preselected; choosing another needs a justification of 50 characters 114ms
+ ✓ src/__tests__/admin.test.jsx > the audit log is searched and paged on the server; failures only, by user and by date (audit C6) 189ms
+ ✓ src/__tests__/tenders-bids.test.jsx > bidder > sees only open tenders to bid on, and their own bids 111ms
+ ✓ src/__tests__/accessibility.test.jsx > tender register 273ms
+ ✓ src/__tests__/tenders-bids.test.jsx > bidder > submits a sealed bid only after confirming, and gets a checked receipt 129ms
+ ✓ src/__tests__/tenders-bids.test.jsx > bidder > is not offered a second bid on a tender already bid on, and sees only its own bid 42ms
+ ✓ src/__tests__/tenders-bids.test.jsx > bidder > after closing, sees only how many bids came in (audit S1) 23ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > committee member > joining another member's vote needs no second justification, and votes so far are listed (audit C4) 135ms
+ ✓ src/__tests__/accessibility.test.jsx > publish tender 174ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > committee member > a price entered by another member is not shown: the second member reads it independently (audit C4) 113ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > committee member > after the recommendation, the report hash is shown and scoring is closed 87ms
+ ✓ src/__tests__/accessibility.test.jsx > my bids 139ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > officer > signs only when the milestones add up to the contract value 94ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > officer > cannot sign during the standstill period 67ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > officer > sees why a payment is held, and that a high-risk alert holds the contract 27ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > inspector > certifies a milestone and sees the payment result 126ms
+ ✓ src/__tests__/accessibility.test.jsx > risk alerts 191ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > inspector > cannot reach the evaluation 14ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > key splitting (FR-BID-07) > a member collects their share once, with a warning to keep it 86ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > key splitting (FR-BID-07) > approvals alone do not open the bids: the screen waits for the key shares 25ms
+ ✓ src/__tests__/evaluation-contracts.test.jsx > key splitting (FR-BID-07) > after approving, a member provides their share 42ms
+ ✓ src/__tests__/accessibility.test.jsx > reports 166ms
+ ✓ src/__tests__/accessibility.test.jsx > users 201ms
+ ✓ src/__tests__/accessibility.test.jsx > public portal 102ms
+ ✓ src/__tests__/accessibility.test.jsx > registration 166ms
+ ✓ src/__tests__/mobile-menu.test.jsx > opens as a dialog with the user's name and role, and Escape closes it 270ms
+ ✓ src/__tests__/plain-language.test.jsx > what to do next > a supplier with open tenders is pointed to the bid form 238ms
+ ✓ src/__tests__/plain-language.test.jsx > what to do next > one item reads naturally, and with nothing to do there is no button 90ms
+ ✓ src/__tests__/plain-language.test.jsx > plain words first, technical proof on request > the public document check answers "Genuine" in plain words; the fingerprints are folded away 62ms
+ ✓ src/__tests__/accessibility.test.jsx > privacy notice 112ms
+ ✓ src/__tests__/mobile-menu.test.jsx > Tab wraps round inside the menu 55ms
+ ✓ src/__tests__/mobile-menu.test.jsx > following a link closes the menu 98ms
+ ✓ src/__tests__/accessibility.test.jsx > terms of use 113ms
+ ✓ src/__tests__/shell.test.jsx > navigation by role > SUPPLIER sees only its own sections 2ms
+ ✓ src/__tests__/shell.test.jsx > navigation by role > REGULATOR sees only its own sections 0ms
+ ✓ src/__tests__/shell.test.jsx > navigation by role > INSPECTOR sees only its own sections 0ms
+ ✓ src/__tests__/shell.test.jsx > navigation by role > only administrators manage users 2ms
+ ✓ src/__tests__/shell.test.jsx > amounts are shown in kwacha, in UK format 15ms
+ ✓ src/__tests__/shell.test.jsx > sign-in starts with email and password, and links to registration and the public portal 106ms
+ ✓ src/__tests__/policies.test.jsx > privacy notice and terms of use > the privacy notice is open to everyone and says no personal data goes on the ledger 143ms
+ ✓ src/__tests__/policies.test.jsx > privacy notice and terms of use > the terms of use are open to everyone, and signed-in users can read them too 26ms
+ ✓ src/__tests__/policies.test.jsx > privacy notice and terms of use > every public page links to both in its footer 19ms
+ ✓ src/__tests__/policies.test.jsx > privacy notice and terms of use > registering needs the box ticked to accept them 30ms
+ ✓ src/__tests__/policies.test.jsx > page not found > an unknown address says so, with a way back, instead of silently showing the dashboard 52ms
+ ✓ src/__tests__/policies.test.jsx > page not found > a page from another role is not shown 16ms
+ ✓ src/__tests__/shell.test.jsx > on a phone, table rows become cards so no column is cut off 6ms
+ ✓ src/__tests__/shell.test.jsx > while the second step is switched off, the password alone signs in 81ms
+ ✓ src/__tests__/accessibility.test.jsx > page not found 106ms
+ ✓ src/__tests__/lists-and-wording.test.jsx > 28 tenders come 25 to a page 258ms
+ ✓ src/__tests__/lists-and-wording.test.jsx > contracts can be searched 42ms
+ ✓ src/__tests__/lists-and-wording.test.jsx > a risk reason reads plainly: Unusual combination (more unusual than 100.0% of them). 1ms
+ ✓ src/__tests__/lists-and-wording.test.jsx > a risk reason reads plainly: Unusual combination (more unusual than 99.5% of them). 0ms
+ ✓ src/__tests__/lists-and-wording.test.jsx > a risk reason reads plainly: Unusual combination (more unusual than 87.4% of them). 0ms
+ ✓ src/__tests__/lists-and-wording.test.jsx > a risk reason reads plainly: Only 1 bidder. 0ms
+ ✓ src/__tests__/lists-and-wording.test.jsx > the alert tabs wrap instead of running off the panel, and say "Monitoring" 41ms
+ ✓ src/__tests__/lists-and-wording.test.jsx > the contract page shows an alert's status with the same badge as elsewhere 22ms
+ ✓ src/__tests__/accessibility.test.jsx > my account 134ms
+ ✓ src/__tests__/accessibility.test.jsx > control: the check does catch problems (an image with no text, an unlabelled field) 19ms
+ ✓ src/__tests__/confirm-dialog.test.jsx > says what will happen and that it is permanent; focus starts on Cancel 106ms
+ ✓ src/__tests__/confirm-dialog.test.jsx > Escape cancels and focus returns to the button that opened it 18ms
+ ✓ src/__tests__/confirm-dialog.test.jsx > Tab stays inside the dialog 10ms
+ ✓ src/__tests__/confirm-dialog.test.jsx > only the confirm button goes ahead 22ms
 
- ✓ src/__tests__/shell.test.jsx (7 tests) 132ms
-stderr | src/__tests__/oversight-reports.test.jsx > risk alerts > unreviewed alerts come first, with the AI's reasons in plain words
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+ Test Files  13 passed (13)
+      Tests  101 passed (101)
+   Start at  10:36:42
+   Duration  4.66s (transform 2.28s, setup 1.55s, import 8.45s, tests 10.22s, environment 7.86s)
 
-stderr | src/__tests__/tenders-bids.test.jsx > officer > sees the tender register and can filter to open tenders
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
-
-stderr | src/__tests__/admin.test.jsx > users > bidders and the administrator's own role cannot be changed here
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
-
-stderr | src/__tests__/public-register.test.jsx > public portal, signed out > searches tenders, contracts and payments; companies are named
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
-
-stderr | src/__tests__/evaluation-contracts.test.jsx > committee member > approves opening, which is signed on the ledger
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
-
-stderr | src/__tests__/accessibility.test.jsx > sign-in
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
-stderr | src/__tests__/accessibility.test.jsx > officer dashboard
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
-stderr | src/__tests__/oversight-reports.test.jsx
-Error: Not implemented: navigation (except hash changes)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at navigateFetch (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
-    at exports.navigate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
-    at Timeout._onTimeout (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
-    at listOnTimeout (node:internal/timers:581:17)
-    at processTimers (node:internal/timers:519:7) undefined
-
- ✓ src/__tests__/public-register.test.jsx (6 tests) 659ms
-stderr | src/__tests__/accessibility.test.jsx > tender register
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
- ✓ src/__tests__/oversight-reports.test.jsx (6 tests) 781ms
- ✓ src/__tests__/tenders-bids.test.jsx (11 tests) 873ms
- ✓ src/__tests__/admin.test.jsx (6 tests) 893ms
-stderr | src/__tests__/accessibility.test.jsx > publish tender
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
-stderr | src/__tests__/accessibility.test.jsx > my bids
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
-stderr | src/__tests__/accessibility.test.jsx > risk alerts
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
- ✓ src/__tests__/evaluation-contracts.test.jsx (15 tests) 1282ms
-stderr | src/__tests__/accessibility.test.jsx > reports
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
-stderr | src/__tests__/accessibility.test.jsx > users
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
-stderr | src/__tests__/accessibility.test.jsx > public portal
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
-stderr | src/__tests__/accessibility.test.jsx > registration
-Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at HTMLCanvasElementImpl.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
-    at HTMLCanvasElement.getContext (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13407:49
-    at Object.get (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:7719:23)
-    at _isIconLigature (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:13406:41)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27313:54
-    at Array.some (<anonymous>)
-    at hasRealTextChildren (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27312:35)
-    at Rule.colorContrastMatches [as matches] (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27277:12) undefined
-
-stderr | src/__tests__/accessibility.test.jsx > control: the check does catch problems (an image with no text, an unlabelled field)
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26045:26)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26046:25)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26045:26)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26046:25)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26045:26)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26046:25)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26045:26)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26046:25)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26045:26)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
-    at module.exports (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
-    at window.getComputedStyle (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
-    at getPseudoElementArea2 (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26053:26)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:1617:30
-    at findPseudoElement (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:26046:25)
-    at Object.colorContrastEvaluate (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:25953:23)
-    at Check.run (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27616:34)
-    at /Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:27753:17
-    at pop (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8169:18)
-    at Object.defer (/Users/zhani/Desktop/AI And Blockchain Procurement System/frontend/node_modules/axe-core/axe.js:8191:11) undefined
-
- ✓ src/__tests__/accessibility.test.jsx (11 tests) 1827ms
-   ✓ officer dashboard 346ms
-
- Test Files  7 passed (7)
-      Tests  62 passed (62)
-   Start at  11:11:36
-   Duration  4.16s (transform 584ms, setup 1.20s, collect 3.84s, tests 6.45s, environment 5.06s, prepare 873ms)
-
- % Coverage report from v8
-
-=============================== Coverage summary ===============================
-Statements   : 87.83% ( 2130/2425 )
-Branches     : 80.87% ( 736/910 )
-Functions    : 75.54% ( 241/319 )
-Lines        : 87.83% ( 2130/2425 )
-================================================================================
--------------------|---------|----------|---------|---------|-------------------
-File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
--------------------|---------|----------|---------|---------|-------------------
-All files          |   87.83 |    80.87 |   75.54 |   87.83 |                   
- src               |   75.75 |    94.73 |      75 |   75.75 |                   
-  App.jsx          |     100 |      100 |     100 |     100 |                   
-  main.jsx         |       0 |        0 |       0 |       0 | 1-16              
-  nav.js           |     100 |      100 |     100 |     100 |                   
- src/components    |   98.08 |     92.8 |   82.85 |   98.08 |                   
-  Layout.jsx       |   94.28 |    81.25 |   55.55 |   94.28 | 61-64             
-  PublicShell.jsx  |     100 |      100 |     100 |     100 |                   
-  ui.jsx           |   99.08 |    94.28 |   91.66 |   99.08 | 227-228           
- src/lib           |    91.2 |    76.36 |      80 |    91.2 |                   
-  api.js           |     100 |    72.41 |   71.42 |     100 | 10,27,29,32,40    
-  auth.jsx         |   77.77 |      100 |     100 |   77.77 | 13-15,26-28       
-  format.js        |    90.9 |       75 |   83.33 |    90.9 | 8-9               
- src/pages         |   86.44 |    78.76 |   74.33 |   86.44 |                   
-  AdminBidders.jsx |    97.7 |    88.37 |   90.47 |    97.7 | 21,86             
-  AdminUsers.jsx   |   95.61 |    88.67 |   69.56 |   95.61 | 74-77,125         
-  AuditLog.jsx     |   97.36 |       75 |   88.88 |   97.36 | 13                
-  Bids.jsx         |   97.61 |    90.47 |     100 |   97.61 | 37                
-  ...actDetail.jsx |   90.09 |    74.44 |      64 |   90.09 | ...74,184-187,220 
-  Contracts.jsx    |   13.43 |      100 |      25 |   13.43 | 20-84             
-  Dashboard.jsx    |   56.68 |    69.56 |      40 |   56.68 | ...-61,78-117,162 
-  Evaluation.jsx   |   28.57 |    77.77 |   33.33 |   28.57 | 21-48             
-  ...ionTender.jsx |   91.69 |    81.92 |   79.06 |   91.69 | ...10,114,117-130 
-  Oversight.jsx    |   99.39 |    74.07 |   93.75 |   99.39 | 112               
-  ...ntHistory.jsx |     100 |    77.77 |   66.66 |     100 | 16-17,25,54,58,73 
-  PublicPortal.jsx |   99.35 |    77.19 |   78.12 |   99.35 | 111               
-  ...ishTender.jsx |     100 |       80 |      80 |     100 | 33,83,94          
-  Register.jsx     |     100 |    88.23 |     100 |     100 | 21,73             
-  Reports.jsx      |     100 |    71.42 |      75 |     100 | 23-29             
-  SignIn.jsx       |   55.84 |    14.28 |      20 |   55.84 | ...63,66-71,74-77 
-  SubmitBid.jsx    |   91.34 |       75 |    62.5 |   91.34 | 11-18,74          
-  TenderDetail.jsx |   85.14 |    63.41 |   83.33 |   85.14 | ...38,118,120-122 
-  Tenders.jsx      |     100 |    88.23 |      90 |     100 | 28,44             
--------------------|---------|----------|---------|---------|-------------------
