@@ -21,8 +21,13 @@ const issue = (a, who) => request(a).post('/api/demo/sessions').set({ authorizat
 
 describe('Presentation mode', () => {
   test('is off by default: nothing is issued', async () => {
-    expect((await request(app(false)).get('/api/demo')).body).toEqual({ demoMode: false });
+    expect((await request(app(false)).get('/api/demo').set({ authorization: admin.header })).body).toEqual({ demoMode: false });
     expect((await issue(app(false), admin)).status).toBe(404);
+  });
+
+  test('an outsider is not told whether it is on (audit S8)', async () => {
+    expect((await request(app(true)).get('/api/demo')).status).toBe(401);
+    expect((await request(app(true)).get('/api/demo').set({ authorization: officer.header })).body).toEqual({ demoMode: true });
   });
 
   test('only an administrator who is logged in can use it', async () => {

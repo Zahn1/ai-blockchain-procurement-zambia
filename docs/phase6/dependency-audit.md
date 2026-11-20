@@ -31,3 +31,14 @@ Fixes were applied where they exist; new versions were taken only once they had 
 
 Remaining notice: pytest prints a deprecation warning from Starlette's test client (it prefers `httpx2`). It affects
 only the tests and has no security impact.
+
+## Re-check, 10 November 2026 (system audit S7)
+
+| Component | Found | After `npm audit fix` | What changed | Tests after |
+|---|---|---|---|---|
+| Back end (Node) | 20 (1 low, 19 moderate), including `qs` (moderate, via Express) | **0 in the running server** (`npm audit --omit=dev`); 19 moderate left in Jest's own tooling (`minimatch`, `glob`, `deepmerge` under `babel-plugin-istanbul`) | `qs` updated by `npm audit fix`. The only fix offered for the Jest chain is `npm audit fix --force`, which would downgrade Jest 30 to 29; not done. These packages run only while the tests run, never in the deployed server | 261 pass |
+| Front end (Node) | 1 moderate (`vite` 6.4.4: `server.fs.deny` bypass) | **0** | `npm audit fix` (Vite patch release) | 101 pass; build checked |
+
+ESLint 9.39.5 (with `@eslint/js` 9.39.1, `globals`, and for the front end `eslint-plugin-react` and `eslint-plugin-react-hooks`) was added for C5; after adding it both projects still report 0 high or critical findings.
+CI now runs `npm audit --audit-level=high` and `npm run lint` for the back end and the front end before the tests, so a
+new high or critical finding, or a lint error, fails the build.

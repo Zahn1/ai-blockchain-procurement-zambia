@@ -4,15 +4,13 @@
 //   - if valid and not flagged as high risk, a payment instruction goes to IFMIS
 //   - the IFMIS payment reference is recorded on the ledger
 import express from 'express';
-import { AuthError } from './auth.js';
 import { upload } from './uploads.js';
 import { requireOwnEntity, ownEntityTenders } from './access.js';
 import { sha256 } from './sealed.js';
 import { endOfDayInZambia } from './registries.js';
 import { awardIdFor } from './reconcile.js';
+import { wrap, fail, paging, pageOf } from './http.js';
 
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
-const fail = (status, message) => new AuthError(status, message);
 const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, 'Z'); // RFC 3339, as the chaincode expects
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_MILESTONES = 12;
@@ -219,8 +217,10 @@ export function contractRoutes({ db, auth, ledger, ipfs, ifmis, notifier, risk, 
 
   r.get('/contracts', staff, wrap(async (req, res) => {
     const where = req.user.role === 'INSPECTOR' ? { inspectorId: req.user.id } : { tender: ownEntityTenders(req.user) };
-    const list = await db.contract.findMany({ where, include, orderBy: { createdAt: 'desc' } });
-    res.json(list.map(contractView));
+    const p = paging(req.query); // ?page= gives { items, total } (audit C5)
+    const list = await db.contract.findMany({ where, include, orderBy: { createdAt: 'desc' }, ...(p ? { skip: p.skip, take: p.take } : {}) });
+    if (!p) return res.json(list.map(contractView));
+    res.json(pageOf(list.map(contractView), await db.contract.count({ where }), p));
   }));
 
   // The contract with what the ledger says: its award record and any risk alerts on it or its tender

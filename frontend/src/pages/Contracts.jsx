@@ -1,10 +1,11 @@
 // Contracts (3.5.6): officers award recommended tenders and follow every contract; inspectors see the contracts they certify.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { day, kwacha } from '../lib/format.js';
-import { Badge, Button, Card, Message, PageHeader, Spinner, Table, useConfirm } from '../components/ui.jsx';
+import { Badge, Button, Card, Input, Message, PageHeader, Pagination, Spinner, Table, useConfirm, usePages } from '../components/ui.jsx';
 
 export const contractLink = (awardId) => `/contracts/detail?id=${encodeURIComponent(awardId)}`;
 
@@ -58,8 +59,11 @@ export default function Contracts() {
   const { user } = useAuth();
   const [contracts, setContracts] = useState(null);
   const [error, setError] = useState('');
+  const [q, setQ] = useState('');
   useEffect(() => { api('/contracts').then(setContracts).catch((e) => setError(e.message)); }, []);
   const officer = user.role === 'OFFICER';
+  const matching = (contracts ?? []).filter((c) => `${c.awardId} ${c.tenderRef} ${c.title ?? ''} ${c.supplierRef}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const [shown, pager] = usePages(matching);
 
   return (
     <>
@@ -70,8 +74,14 @@ export default function Contracts() {
       <div className="space-y-6">
         {officer && <Awardable />}
         <Card title={officer ? 'All contracts' : 'My contracts'} padded={false}>
+          <div className="border-b border-slate-200 px-5 py-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+              <Input aria-label="Search contracts" placeholder="Search by award, tender, title or bidder code" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+            </div>
+          </div>
           {!contracts ? <Spinner /> : (
-            <Table rows={contracts} rowKey={(c) => c.awardId} empty={officer ? 'No contracts have been awarded yet.' : 'You have not been assigned a contract yet.'} columns={[
+            <><Table rows={shown} rowKey={(c) => c.awardId} empty={!contracts.length ? (officer ? 'No contracts have been awarded yet.' : 'You have not been assigned a contract yet.') : 'No contracts match.'} columns={[
               { key: 'awardId', label: 'Award', mono: true, render: (c) => <Link to={contractLink(c.awardId)} className="font-medium text-brand-700 hover:underline">{c.awardId}</Link> },
               { key: 'title', label: 'Tender', wide: true, render: (c) => <>{c.title}<br /><span className="font-mono text-xs text-slate-500">{c.tenderRef}</span></> },
               { key: 'supplierRef', label: 'Bidder code', mono: true },
@@ -79,7 +89,7 @@ export default function Contracts() {
               { key: 'paid', label: 'Milestones paid', align: 'right', render: (c) => (c.milestones.length ? `${c.milestones.filter((m) => m.paymentStatus === 'PAID').length} of ${c.milestones.length}` : '–') },
               { key: 'awardedAt', label: 'Awarded', nowrap: true, render: (c) => day(c.awardedAt) },
               { key: 'stage', label: 'Status', render: (c) => { const [label, tone] = contractStage(c); return <Badge tone={tone}>{label}</Badge>; } },
-            ]} />
+            ]} /><Pagination {...pager} /></>
           )}
         </Card>
       </div>

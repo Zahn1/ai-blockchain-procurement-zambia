@@ -22,14 +22,20 @@ export function securityHeaders(req, res, next) {
   next();
 }
 
-/** At most `max` requests per address in each `minutes` window; the next ones get 429 with Retry-After. */
-export function rateLimit({ max, minutes, message, now = () => Date.now() }) {
+/**
+ * At most `max` requests per address in each `minutes` window; the next ones get 429 with Retry-After. The address is
+ * req.ip, which is the client's real address only if TRUST_PROXY matches how the server is reached (config.js).
+ * Expired entries are swept once a minute (the timer does not keep the process alive), not on every request.
+ */
+export function rateLimit({ max, minutes, message, now = () => Date.now(), sweepMs = 60_000 }) {
   const windowMs = minutes * 60_000;
   const seen = new Map(); // address -> { count, resetAt }
-  return (req, res, next) => {
+  const sweep = () => { const t = now(); for (const [ip, entry] of seen) if (entry.resetAt <= t) seen.delete(ip); };
+  setInterval(sweep, sweepMs).unref();
+  const limiter = (req, res, next) => {
     const t = now();
-    for (const [ip, entry] of seen) if (entry.resetAt <= t) seen.delete(ip);
-    const entry = seen.get(req.ip) ?? { count: 0, resetAt: t + windowMs };
+    const current = seen.get(req.ip);
+    const entry = current && current.resetAt > t ? current : { count: 0, resetAt: t + windowMs };
     entry.count += 1;
     seen.set(req.ip, entry);
     if (entry.count > max) {
@@ -38,4 +44,7 @@ export function rateLimit({ max, minutes, message, now = () => Date.now() }) {
     }
     next();
   };
+  limiter.size = () => seen.size; // for tests
+  limiter.sweep = sweep;
+  return limiter;
 }

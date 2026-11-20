@@ -96,3 +96,11 @@ def test_scores_are_reproducible():
     a = client.post("/score", json=tender(n_bidders=1)).json()
     b = client.post("/score", json=tender(n_bidders=1)).json()
     assert a == b
+
+
+def test_unusualness_share_reads_plainly():
+    """Audit U7: never "more unusual than 100.0% of them"."""
+    from risk.model import share_in_words
+    assert share_in_words(0.9996) == "almost all"
+    assert share_in_words(0.995) == "almost all"
+    assert share_in_words(0.874) == "87%"

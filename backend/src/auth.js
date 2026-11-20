@@ -15,6 +15,10 @@ export const PHONE = /^\+\d{9,15}$/; // international format, e.g. +260971234567
 // Cost 12 in use; tests lower it with BCRYPT_ROUNDS so the suite runs quickly
 export const hashPassword = (password) => bcrypt.hash(password, Number(process.env.BCRYPT_ROUNDS ?? 12));
 
+// Compared against when the email is unknown, so that reply takes as long as a real one (audit S6)
+let dummyHash;
+const dummy = () => (dummyHash ??= hashPassword('no-such-account-placeholder'));
+
 /** Fields of a user that are safe to send to the browser. */
 export const publicUser = (u) => ({
   id: u.id, email: u.email, name: u.name, role: u.role, status: u.status,
@@ -80,13 +84,15 @@ export function createAuth({ db, jwtSecret, appKey, issuer = 'ZPPA Transparent P
     async login(email, password, ip) {
       const user = await db.user.findUnique({ where: { email: String(email ?? '').trim().toLowerCase() } });
       const generic = new AuthError(401, 'Email or password is incorrect.');
+      // The same work and the same reply whether or not the account exists or is locked (audit S6): an outsider cannot
+      // tell. A lock is recorded in the audit log, and the administrator can see it.
+      const matches = await bcrypt.compare(String(password ?? ''), user?.passwordHash ?? (await dummy()));
       if (!user) throw generic;
       if (user.lockedUntil && user.lockedUntil > now()) {
-        await audit(user.id, 'login.locked', null, ip);
-        const until = user.lockedUntil.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-        throw new AuthError(423, `Too many failed attempts. Try again after ${until}.`);
+        await audit(user.id, 'login.locked', { until: user.lockedUntil.toISOString() }, ip);
+        throw generic;
       }
-      if (!(await bcrypt.compare(String(password ?? ''), user.passwordHash))) {
+      if (!matches) {
         const failed = user.failedLogins + 1;
         const lock = failed >= LOCK_AFTER;
         await db.user.update({ where: { id: user.id }, data: {

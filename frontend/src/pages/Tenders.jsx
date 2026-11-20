@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { tenderStage, when } from '../lib/format.js';
-import { Badge, ButtonLink, Card, Input, Message, PageHeader, Select, Spinner, Table } from '../components/ui.jsx';
+import { Badge, ButtonLink, Card, Input, Message, PageHeader, Select, Spinner, Table, Pagination, usePages } from '../components/ui.jsx';
 
 export const tenderLink = (reference) => `/tender?id=${encodeURIComponent(reference)}`;
 
@@ -20,6 +20,8 @@ export default function Tenders() {
     const open = new Date(t.closingTime) > new Date();
     return text.includes(q.trim().toLowerCase()) && (show === 'all' || (show === 'open') === open);
   });
+
+  const [shown, pager] = usePages(rows);
 
   return (
     <>
@@ -41,14 +43,14 @@ export default function Tenders() {
           </div>
         </div>
         {!tenders ? <Spinner /> : (
-          <Table rows={rows} rowKey={(t) => t.reference} empty={tenders.length ? 'No tenders match.' : 'No tenders have been published yet.'} columns={[
+          <><Table rows={shown} rowKey={(t) => t.reference} empty={tenders.length ? 'No tenders match.' : 'No tenders have been published yet.'} columns={[
             { key: 'reference', label: 'Reference', mono: true, render: (t) => <Link to={tenderLink(t.reference)} className="font-medium text-brand-700 hover:underline">{t.reference}</Link> },
             { key: 'title', label: 'Title', wide: true },
             { key: 'publishedAt', label: 'Published', nowrap: true, render: (t) => when(t.publishedAt) },
             { key: 'closingTime', label: 'Closes', nowrap: true, render: (t) => when(t.closingTime) },
             { key: 'stage', label: 'Status', render: (t) => { const [label, tone] = tenderStage(t.closingTime); return <Badge tone={tone}>{label}</Badge>; } },
             { key: 'block', label: 'Block', align: 'right', render: (t) => <span className="font-mono text-xs">{t.block}</span> },
-          ]} />
+          ]} /><Pagination {...pager} /></>
         )}
       </Card>
     </>

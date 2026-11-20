@@ -4,12 +4,10 @@
 //   - download open data in OCDS, including amendments, milestones and payments
 //   - bid contents and personal data are never shown: companies appear, people do not
 import express from 'express';
-import { AuthError } from './auth.js';
 import { upload } from './uploads.js';
 import { sha256 } from './sealed.js';
+import { wrap, fail } from './http.js';
 
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
-const fail = (status, message) => new AuthError(status, message);
 export const OCID_PREFIX = 'ocds-zmproc'; // prototype prefix; ZPPA's live data uses its own (ocds-23g63a)
 const ocid = (reference) => `${OCID_PREFIX}-${reference.replace(/\//g, '-')}`;
 const kwacha = (ngwee) => ({ amount: Number(ngwee) / 100, currency: 'ZMW' });
@@ -41,11 +39,9 @@ export function publicRoutes({ db, ledger, officerIdentity, publisherName = 'ZPP
         { contract: { tenderRef: like } }, { contract: { tender: { title: like } } }, { contract: { supplierRef: { in: refs } } }] } : {}) },
       orderBy: { paidAt: 'desc' }, take: 50, include: { contract: { include: { tender: true } } } }),
     ]);
-    const companies = new Map();
-    for (const c of contracts) {
-      const bid = await db.bid.findUnique({ where: { bidId: c.bidId } });
-      companies.set(c.awardId, bid ? await supplierName(bid.supplierId) : null);
-    }
+    // The winning companies' names in one query, not one per contract (audit C5)
+    const winners = await db.bid.findMany({ where: { bidId: { in: contracts.map((c) => c.bidId) } }, include: { supplier: true } });
+    const companies = new Map(contracts.map((c) => [c.awardId, winners.find((b) => b.bidId === c.bidId)?.supplier?.companyName ?? null]));
     res.json({
       tenders: tenders.map((t) => ({ reference: t.reference, title: t.title, buyer: t.publishedBy.entity?.name ?? null,
         closingTime: t.closingTime, awarded: !!t.contract })),
@@ -127,15 +123,11 @@ export function publicRoutes({ db, ledger, officerIdentity, publisherName = 'ZPP
       ocdsRelease.awards = [{ id: c.awardId, status: 'active', date: award.awardedAt, value: kwacha(award.amount),
         suppliers: [{ id: supplierId, name: company ?? c.supplierRef }] }];
       const milestones = await ev('MilestoneContract:GetMilestones', c.awardId);
-      const transactions = [];
-      for (const m of milestones) {
-        for (const pid of m.paymentIds) {
-          const p = await ev('MilestoneContract:ReadPayment', pid);
-          transactions.push({ id: p.id, source: 'IFMIS', date: p.paidAt, value: kwacha(p.amount),
-            payer: { id: buyerId, name: buyerName }, payee: { id: supplierId, name: company ?? c.supplierRef },
-            uri: `ifmis:${p.ifmisRef}`, relatedMilestone: m.id });
-        }
-      }
+      // The payments are read from the ledger together, not one after another (audit C5)
+      const paid = await Promise.all(milestones.flatMap((m) => m.paymentIds.map(async (pid) => [m, await ev('MilestoneContract:ReadPayment', pid)])));
+      const transactions = paid.map(([m, p]) => ({ id: p.id, source: 'IFMIS', date: p.paidAt, value: kwacha(p.amount),
+        payer: { id: buyerId, name: buyerName }, payee: { id: supplierId, name: company ?? c.supplierRef },
+        uri: `ifmis:${p.ifmisRef}`, relatedMilestone: m.id }));
       const describe = (id) => c.milestones.find((x) => x.milestoneId === id)?.description ?? id;
       ocdsRelease.contracts = [{
         id: c.awardId, awardID: c.awardId, status: award.status === 'SIGNED' ? 'active' : 'pending',

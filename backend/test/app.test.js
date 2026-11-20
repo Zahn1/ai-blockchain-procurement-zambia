@@ -140,6 +140,15 @@ describe('3.5.3 Tender publication', () => {
     }
   });
 
+  test('the tender list can be paged with ?page= (audit C5), and is a plain list without', async () => {
+    const { app } = fakes();
+    for (let i = 1; i <= 3; i += 1) await publish(app, { reference: `ZPPA/TEST/000${i}` });
+    expect((await request(app).get('/api/tenders')).body).toHaveLength(3);
+    const page = await request(app).get('/api/tenders').query({ page: 2, pageSize: 2 });
+    expect(page.body).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+    expect(page.body.items.map((t) => t.reference)).toEqual(['ZPPA/TEST/0001']);
+  });
+
   test('requires a document', async () => {
     const { app } = fakes();
     const res = await request(app).post('/api/tenders').set('authorization', officer.header).field('reference', 'ZPPA/TEST/0001')

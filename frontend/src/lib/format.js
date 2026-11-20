@@ -10,6 +10,19 @@ export const kwachaShort = (ngwee) => {
 export const when = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lusaka' }) : '–');
 export const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'Africa/Lusaka' }) : '–');
 export const short = (hash, n = 10) => (hash ? `${hash.slice(0, n)}…` : '–');
+/** A risk alert's status in words, with its badge tone: the same everywhere (audit U7). */
+export const ALERT_STATUS = {
+  OPEN: ['Not reviewed', 'danger'], REFERRED: ['Referred', 'warning'], MONITOR: ['Monitoring', 'info'], CLEARED: ['Cleared', 'success'],
+};
+
+/**
+ * An AI reason as it should read (audit U7): "more unusual than 99.9% of them" becomes "almost all of them" from
+ * 99.5%, and other shares lose the decimal. Alerts raised before the AI service said it this way are kept as they were
+ * recorded (their fingerprint is in the permanent record); only the display changes.
+ */
+export const plainReason = (text) => String(text ?? '').replace(/more unusual than (\d+(?:\.\d+)?)% of them/,
+  (_m, n) => `more unusual than ${Number(n) >= 99.5 ? 'almost all' : `${Math.round(Number(n))}%`} of them`);
+
 export const ROLE_NAMES = { ADMIN: 'Administrator', OFFICER: 'Procurement officer', SUPPLIER: 'Bidder', REGULATOR: 'Regulator',
   COMMITTEE: 'Evaluation committee', INSPECTOR: 'Inspector' };
 

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { when } from '../lib/format.js';
-import { Badge, ButtonLink, Card, Hash, Message, PageHeader, Spinner, Table } from '../components/ui.jsx';
+import { Badge, ButtonLink, Card, Hash, Message, PageHeader, Spinner, Table, Pagination, usePages } from '../components/ui.jsx';
 import { tenderLink } from './Tenders.jsx';
 
 const OUTCOME = { Won: 'brand', Open: 'success', 'Under evaluation': 'info', 'Not successful': 'default' };
@@ -22,6 +22,7 @@ export default function Bids() {
   const open = (tenders ?? []).filter((t) => new Date(t.closingTime) > new Date());
   const bidOn = new Set((bids ?? []).map((b) => b.tenderRef));
 
+  const [shownBids, pagerBids] = usePages(bids);
   return (
     <>
       <PageHeader title="My bids" description={`${user.companyName} bids under the code ${user.supplierRef}, so your bids stay anonymous until the award.`} />
@@ -42,13 +43,13 @@ export default function Bids() {
 
         <Card title="Bids submitted" padded={false}>
           {!bids ? <Spinner /> : (
-            <Table rows={bids} rowKey={(b) => b.bidId} empty="You have not submitted a bid yet." columns={[
+            <><Table rows={shownBids} rowKey={(b) => b.bidId} empty="You have not submitted a bid yet." columns={[
               { key: 'bidId', label: 'Bid', mono: true },
               { key: 'title', label: 'Tender', wide: true, render: (b) => <Link to={tenderLink(b.tenderRef)} className="hover:underline">{b.title}<br /><span className="font-mono text-xs text-slate-500">{b.tenderRef}</span></Link> },
               { key: 'submittedAt', label: 'Submitted', nowrap: true, render: (b) => when(b.submittedAt) },
               { key: 'cipherHash', label: 'Fingerprint', render: (b) => <Hash value={b.cipherHash} /> },
               { key: 'outcome', label: 'Status', render: (b) => <Badge tone={OUTCOME[b.outcome]}>{b.outcome}</Badge> },
-            ]} />
+            ]} /><Pagination {...pagerBids} /></>
           )}
         </Card>
       </div>

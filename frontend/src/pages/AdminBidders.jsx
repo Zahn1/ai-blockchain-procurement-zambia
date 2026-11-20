@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { day } from '../lib/format.js';
-import { Badge, Button, Card, Field, Input, Message, PageHeader, Spinner, Table } from '../components/ui.jsx';
+import { Badge, Button, Card, Field, Input, Message, PageHeader, Spinner, Table, Pagination, usePages } from '../components/ui.jsx';
 
 function Bidders() {
   const [rows, setRows] = useState(null);
@@ -24,11 +24,12 @@ function Bidders() {
     } catch (err) { setNotice(['error', err.message]); } finally { setBusy(''); }
   }
 
+  const [shownRows, pagerRows] = usePages(rows);
   return (
     <Card title="Registered bidders" description="Verified against PACRA (company registration) and ZRA (tax clearance) at registration, and again on request. A bidder whose clearance has expired cannot bid." padded={false}>
       {notice && <div className="border-b border-slate-200 p-4"><Message tone={notice[0]}>{notice[1]}</Message></div>}
       {!rows ? <Spinner /> : (
-        <Table rows={rows} rowKey={(s) => s.pacraNumber} empty="No bidders have registered yet." columns={[
+        <><Table rows={shownRows} rowKey={(s) => s.pacraNumber} empty="No bidders have registered yet." columns={[
           { key: 'companyName', label: 'Company', render: (s) => <>{s.companyName}<br /><span className="text-xs text-slate-500">{s.users.join(', ')}</span></> },
           { key: 'pacraNumber', label: 'PACRA number', mono: true },
           { key: 'tpin', label: 'TPIN', mono: true },
@@ -40,7 +41,7 @@ function Bidders() {
           { key: 'status', label: 'Status', render: (s) => (s.status === 'VERIFIED' ? <Badge tone="success">Verified</Badge> : <Badge tone="danger">Suspended</Badge>) },
           { key: 'verifiedAt', label: 'Last checked', nowrap: true, render: (s) => day(s.verifiedAt) },
           { key: 'action', label: '', align: 'right', render: (s) => <Button variant="secondary" className="min-h-8 px-3 py-1" busy={busy === s.pacraNumber} disabled={!!busy} onClick={() => reverify(s)}>Check again</Button> },
-        ]} />
+        ]} /><Pagination {...pagerRows} /></>
       )}
     </Card>
   );

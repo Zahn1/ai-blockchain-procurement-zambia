@@ -1,5 +1,6 @@
 // Tests for 3.5.1: sign-in with a password and a one-time code, roles, and the administrator's controls.
 // The clock is controlled, so lockouts and 30-second code windows are tested without waiting.
+import { jest } from '@jest/globals';
 import request from 'supertest';
 import express from 'express';
 import { generate } from 'otplib';
@@ -168,14 +169,25 @@ describe('Wrong passwords and lockout', () => {
     await makeUser();
     for (let i = 0; i < 5; i += 1) expect((await login(app, 'wrong-password')).status).toBe(401);
 
+    // From outside a locked account looks like a wrong password (audit S6); the lock is in the audit log
     const locked = await login(app);
-    expect(locked.status).toBe(423);
-    expect(locked.body.error).toMatch(/Too many failed attempts/);
+    expect(locked.status).toBe(401);
+    expect(locked.body.error).toBe('Email or password is incorrect.');
+    expect(await db.auditLog.count({ where: { action: 'login.locked' } })).toBe(1);
 
     advance(14 * 60);
-    expect((await login(app)).status).toBe(423);
+    expect((await login(app)).status).toBe(401);
     advance(61);
     expect((await login(app)).status).toBe(200);
+  });
+
+  test('an unknown email still costs a password comparison, so the reply time does not give it away (audit S6)', async () => {
+    const bcrypt = (await import('bcryptjs')).default;
+    const app = makeApp();
+    const spy = jest.spyOn(bcrypt, 'compare');
+    await request(app).post('/api/auth/login').send({ email: 'nobody@test.zm', password: PASSWORD });
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   });
 
   test('failed attempts and the lockout are written to the audit log', async () => {
@@ -395,5 +407,42 @@ describe('Audit U2: a forgotten password', () => {
     expect((await request(app).post(`/api/admin/users/${target.id}/temporary-password`).set('authorization', admin.header).send({ password: 'short' })).status).toBe(400);
     expect((await request(app).post(`/api/admin/users/${admin.user.id}/temporary-password`).set('authorization', admin.header).send({ password: 'long-enough-pass' })).status).toBe(400);
     expect((await request(app).post(`/api/admin/users/${target.id}/temporary-password`).set('authorization', (await signedIn('OFFICER')).header).send({ password: 'long-enough-pass' })).status).toBe(403);
+  });
+});
+
+describe('Audit C5 and C6: paging, and the audit log\'s filters', () => {
+  test('users come one page at a time with ?page=, and as a plain list without', async () => {
+    const app = makeApp();
+    const admin = await signedIn('ADMIN');
+    for (let i = 0; i < 4; i += 1) await signedIn('INSPECTOR');
+    const all = await request(app).get('/api/admin/users').set('authorization', admin.header);
+    expect(Array.isArray(all.body)).toBe(true);
+    const page = await request(app).get('/api/admin/users').query({ page: 2, pageSize: 2 }).set('authorization', admin.header);
+    expect(page.body).toMatchObject({ total: 5, page: 2, pageSize: 2 });
+    expect(page.body.items).toHaveLength(2);
+    const capped = await request(app).get('/api/admin/users').query({ page: 1, pageSize: 1000 }).set('authorization', admin.header);
+    expect(capped.body.pageSize).toBe(100);
+  });
+
+  test('the audit log filters by user, action and date, with paging', async () => {
+    const app = makeApp();
+    const admin = await signedIn('ADMIN');
+    const other = await signedIn('OFFICER');
+    await db.auditLog.createMany({ data: [
+      { userId: other.user.id, action: 'login.failed', createdAt: new Date('2026-11-01T10:00:00Z') },
+      { userId: other.user.id, action: 'login.success', createdAt: new Date('2026-11-03T10:00:00Z') },
+      { userId: admin.user.id, action: 'user.created', createdAt: new Date('2026-11-03T12:00:00Z') },
+      { userId: other.user.id, action: 'tender.published', createdAt: new Date('2026-11-05T22:30:00Z') }, // 00:30 on 6 November in Zambia
+    ] });
+    const get = (query) => request(app).get('/api/admin/audit').query(query).set('authorization', admin.header);
+    expect((await get({ user: other.user.email })).body.map((a) => a.action)).toEqual(['tender.published', 'login.success', 'login.failed']);
+    expect((await get({ action: 'login' })).body).toHaveLength(2);
+    expect((await get({ failed: '1' })).body.map((a) => a.action)).toEqual(['login.failed']);
+    expect((await get({ from: '2026-11-03', to: '2026-11-05' })).body.map((a) => a.action)).toEqual(['user.created', 'login.success']);
+    expect((await get({ from: '2026-11-06' })).body.map((a) => a.action)).toEqual(['tender.published']);
+    const page = (await get({ page: 1, pageSize: 3 })).body;
+    expect(page).toMatchObject({ total: 4, page: 1 });
+    expect(page.items).toHaveLength(3);
+    expect((await get({ from: 'yesterday' })).status).toBe(400);
   });
 });

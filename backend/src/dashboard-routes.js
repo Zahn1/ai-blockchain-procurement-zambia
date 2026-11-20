@@ -1,7 +1,7 @@
 // Summary figures for each role's dashboard, and a bidder's own bids (Phase 5 front end).
 import express from 'express';
+import { wrap } from './http.js';
 
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const DAY = 86_400_000;
 
 export function dashboardRoutes({ db, auth, ledger, officerIdentity, now = () => new Date() }) {

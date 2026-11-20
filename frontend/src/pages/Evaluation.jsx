@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { when } from '../lib/format.js';
-import { Badge, Card, Message, PageHeader, Spinner, Table } from '../components/ui.jsx';
+import { Badge, Card, Message, PageHeader, Spinner, Table, Pagination, usePages } from '../components/ui.jsx';
 
 export const evaluationLink = (reference) => `/evaluation/tender?ref=${encodeURIComponent(reference)}`;
 
@@ -25,6 +25,7 @@ export default function Evaluation() {
   useEffect(() => { api('/evaluation/tenders').then(setTenders).catch((e) => setError(e.message)); }, []);
   const member = user.role === 'COMMITTEE';
 
+  const [shownTenders, pagerTenders] = usePages(tenders);
   return (
     <>
       <PageHeader title="Evaluation" description={member
@@ -33,14 +34,14 @@ export default function Evaluation() {
       {error && <Message tone="error">{error}</Message>}
       <Card padded={false}>
         {!tenders ? <Spinner /> : (
-          <Table rows={tenders} rowKey={(t) => t.reference} empty={member ? 'You have not been appointed to a committee yet.' : 'No tenders yet.'} columns={[
+          <><Table rows={shownTenders} rowKey={(t) => t.reference} empty={member ? 'You have not been appointed to a committee yet.' : 'No tenders yet.'} columns={[
             { key: 'reference', label: 'Reference', mono: true, render: (t) => <Link to={evaluationLink(t.reference)} className="font-medium text-brand-700 hover:underline">{t.reference}</Link> },
             { key: 'title', label: 'Title', wide: true },
             { key: 'closingTime', label: 'Closes', nowrap: true, render: (t) => when(t.closingTime) },
             { key: 'bids', label: 'Bids', align: 'right', nowrap: true, render: (t) => (t.opened ? `${t.opened} of ${t.bids} opened` : t.bids) },
             { key: 'approvals', label: 'Opening approvals', align: 'right', nowrap: true, render: (t) => (t.committee ? `${t.approvals} of ${t.committee}` : '–') },
             { key: 'stage', label: 'Next step', render: (t) => { const [label, tone] = evaluationStage(t); return <Badge tone={tone}>{label}</Badge>; } },
-          ]} />
+          ]} /><Pagination {...pagerTenders} /></>
         )}
       </Card>
     </>

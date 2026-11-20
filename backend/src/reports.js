@@ -3,8 +3,8 @@ import express from 'express';
 import PDFDocument from 'pdfkit';
 import ExcelJS from 'exceljs';
 import { AuthError } from './auth.js';
+import { wrap } from './http.js';
 
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const kw = (ngwee) => (ngwee == null ? null : Number(ngwee) / 100);
 const lusaka = (d) => (d ? new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lusaka' }) : '');
 

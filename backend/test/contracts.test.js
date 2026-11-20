@@ -148,7 +148,7 @@ const schedule = [
   { description: 'Delivery of 20 laptops and installation', amountKwacha: 80000, dueDate: inDays(60) },
 ];
 
-async function signed(app, ledger) {
+async function signed(app, _ledger) {
   const award = await request(app).post('/api/contracts/award').set(as(officer)).send({ reference: REF });
   const res = await request(app).post('/api/contracts/sign').set(as(officer)).field('awardId', award.body.awardId)
     .field('inspectorId', inspectors[0].user.id).field('milestones', JSON.stringify(schedule))
@@ -421,7 +421,7 @@ describe('Audit S9: payments fail closed when the AI risk check is unavailable',
 
   test('a tender whose scoring failed at award is scored before payment', async () => {
     const scored = [];
-    const { app, ledger } = makeApp({ async assess(kind, subject, event) { scored.push(kind); return { score: 10, alert: false }; } });
+    const { app, ledger } = makeApp({ async assess(kind) { scored.push(kind); return { score: 10, alert: false }; } });
     const awardId = await signed(app, ledger);
     await db.auditLog.create({ data: { action: 'risk.scoring_failed', detail: { kind: 'tender', subjectId: REF, event: 'TENDER_AWARDED', error: 'timeout' } } });
     scored.length = 0;

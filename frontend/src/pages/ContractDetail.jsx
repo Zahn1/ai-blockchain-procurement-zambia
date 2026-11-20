@@ -5,7 +5,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { day, kwacha, when } from '../lib/format.js';
+import { ALERT_STATUS, day, kwacha, when } from '../lib/format.js';
 import { BackLink, Badge, Button, Card, Details, Field, Figures, Hash, Input, Message, PageHeader, Score, Select, Spinner, Table, fileInputClass, TechnicalDetails, useConfirm, fileTypes, FILE_RULE } from '../components/ui.jsx';
 import { contractStage } from './Contracts.jsx';
 import { tenderLink } from './Tenders.jsx';
@@ -260,7 +260,7 @@ export default function ContractDetail() {
             <div className="mt-5 border-t border-slate-200 pt-4">
               <p className="mb-2 text-xs font-medium text-slate-500">Risk alerts</p>
               <ul className="space-y-2 text-sm">
-                {c.alerts.map((a) => <li key={a.id} className="flex items-center justify-between gap-2"><span className="font-mono text-xs">{a.id}</span><Score value={a.score} /><span className="text-xs text-slate-600">{a.status.toLowerCase()}</span></li>)}
+                {c.alerts.map((a) => <li key={a.id} className="flex items-center justify-between gap-2"><span className="font-mono text-xs">{a.id}</span><Score value={a.score} /><Badge tone={(ALERT_STATUS[a.status] ?? [])[1]}>{(ALERT_STATUS[a.status] ?? [a.status])[0]}</Badge></li>)}
               </ul>
             </div>
           )}

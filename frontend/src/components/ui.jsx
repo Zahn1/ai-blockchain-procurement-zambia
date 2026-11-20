@@ -371,3 +371,32 @@ export function useConfirm() {
   );
   return [confirm, dialog];
 }
+
+export const PAGE_SIZE = 25;
+
+/** One page of a list that is already in the browser: `const [shown, pager] = usePages(rows)`, then `<Pagination {...pager} />`. */
+export function usePages(rows, size = PAGE_SIZE) {
+  const [page, setPage] = useState(1);
+  const total = rows?.length ?? 0;
+  useEffect(() => { setPage(1); }, [total]); // a new search or filter starts again at page 1
+  const pages = Math.max(1, Math.ceil(total / size));
+  const current = Math.min(page, pages);
+  return [(rows ?? []).slice((current - 1) * size, current * size), { page: current, pages, total, size, setPage }];
+}
+
+/** Previous and next page, and where you are (audit U5). Nothing is shown when everything fits on one page. */
+export function Pagination({ page, pages, total, size = PAGE_SIZE, setPage }) {
+  if (total <= size) return null;
+  const from = (page - 1) * size + 1;
+  const to = Math.min(total, page * size);
+  return (
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3 text-sm text-slate-600">
+      <p>Showing {from}–{to} of {total}</p>
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" className="min-h-8 px-3 py-1" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+        <span aria-current="page">Page {page} of {pages}</span>
+        <Button variant="secondary" className="min-h-8 px-3 py-1" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
+      </div>
+    </nav>
+  );
+}

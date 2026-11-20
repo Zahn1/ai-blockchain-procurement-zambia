@@ -25,6 +25,11 @@ def kw(x):
     return f"K{x:,.0f}"
 
 
+def share_in_words(pct):
+    """A share for a plain-English reason: "almost all" from 99.5% (never "100.0%"), otherwise a whole percentage."""
+    return "almost all" if pct >= 0.995 else f"{pct:.0%}"
+
+
 class RiskModels:
     def __init__(self, model_dir):
         self.t = joblib.load(os.path.join(model_dir, "tender_model.joblib"))
@@ -93,7 +98,7 @@ class RiskModels:
                             "text": "Links between competing bidders: " + "; ".join(parts) + "."})
         if a_if > 0:
             reasons.append({"factor": "unusual_combination", "model": "unsupervised", "impact": round(a_if, 3),
-                            "text": f"Unusual combination of details compared with other ZPPA tenders (more unusual than {min(if_pct, 0.999):.1%} of them)."})
+                            "text": f"Unusual combination of details compared with other ZPPA tenders (more unusual than {share_in_words(if_pct)} of them)."})
         return reasons
 
     @staticmethod

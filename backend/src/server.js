@@ -46,6 +46,16 @@ app.use('/stand-in/ifmis', ifmisStandIn({ key, file: fileURLToPath(new URL('../d
 app.use('/stand-in/sms', smsStandIn({ key, demoMode: config.demoMode })); // 3.5.10
 const server = app.listen(config.port, () => {
   console.log(`Procurement prototype on http://localhost:${config.port}`);
+  // Audit S8: make it impossible to miss that a demonstration setting is on
+  const warnings = [
+    config.demoMode && 'DEMO_MODE=on: presentation mode. An administrator can sign in the demo accounts in one step, and the old prototype pages are served.',
+    !config.twoFactor && 'TWO_FACTOR=off: the password alone signs in; no authenticator code is asked for.',
+  ].filter(Boolean);
+  if (warnings.length) {
+    const line = '!'.repeat(100);
+    console.warn(`\n${line}\n  WARNING: demonstration settings are on. Do not use with real data.\n${warnings.map((w) => `  - ${w}`).join('\n')}\n`
+      + `  Start with scripts/start.sh for the secure settings (authenticator code on, presentation mode off).\n${line}\n`);
+  }
 });
 
 const stop = async () => { server.close(); await notifier.flush(); ledger.close(); db.$disconnect(); };

@@ -83,14 +83,26 @@ describe('bidders and entities', () => {
   });
 });
 
-test('the audit log can be narrowed to failures', async () => {
-  serve(ADMIN, { 'GET /admin/audit': [200, [
-    { at: '2026-10-24T12:00:00Z', action: 'login.success', user: 'admin@zppa.test', detail: {}, ip: '127.0.0.1' },
-    { at: '2026-10-24T11:00:00Z', action: 'login.failed', user: 'officer@moh.test', detail: { reason: 'wrong password' }, ip: '127.0.0.1' },
-  ]] });
+test('the audit log is searched and paged on the server; failures only, by user and by date (audit C6)', async () => {
+  const success = { at: '2026-10-24T12:00:00Z', action: 'login.success', user: 'admin@zppa.test', detail: {}, ip: '127.0.0.1' };
+  const failure = { at: '2026-10-24T11:00:00Z', action: 'login.failed', user: 'officer@moh.test', detail: { reason: 'wrong password' }, ip: '127.0.0.1' };
+  const page = (items, total = items.length) => [200, { items, total, page: 1, pageSize: 25 }];
+  serve(ADMIN, {
+    'GET /admin/audit?page=1&pageSize=25': page([success, failure], 60),
+    'GET /admin/audit?page=1&pageSize=25&failed=1': page([failure]),
+    'GET /admin/audit?page=1&pageSize=25&user=officer%40moh.test&from=2026-10-24&failed=1': page([failure]),
+    'GET /admin/audit?page=2&pageSize=25': page([success], 60),
+  });
   at('/admin/audit');
   expect(await screen.findByText('login.success')).toBeInTheDocument();
+  expect(screen.getByText('Showing 1–25 of 60')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await waitFor(() => expect(calls.some((c) => c.path === '/admin/audit?page=2&pageSize=25')).toBe(true));
   fireEvent.click(screen.getByLabelText('Failures only'));
   await waitFor(() => expect(screen.queryByText('login.success')).not.toBeInTheDocument());
   expect(screen.getByText('reason: wrong password')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("User's email"), { target: { value: 'officer@moh.test' } });
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-24' } });
+  submit('Search');
+  await waitFor(() => expect(calls.some((c) => c.path.includes('user=officer%40moh.test&from=2026-10-24&failed=1'))).toBe(true));
 });

@@ -4,14 +4,12 @@
 //   - technical and financial scores are recorded
 //   - a written justification is required when the committee departs from the recommended award
 import express from 'express';
-import { AuthError } from './auth.js';
 import { requireOwnEntity, ownEntityTenders } from './access.js';
 import { sha256, decrypt } from './sealed.js';
 import { rankBids, reportHash, MIN_JUSTIFICATION } from './evaluation.js';
 import { tenderKeyPair, wrapKey, unwrapKey, splitKey, parseShare, shareHash, combineShares } from './shamir.js';
+import { wrap, fail } from './http.js';
 
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
-const fail = (status, message) => new AuthError(status, message);
 
 /** Where a bid's price stands (audit C4). Once the recommendation is made, the price as recorded then stands. */
 export function priceStatus(bid, decided = false) {

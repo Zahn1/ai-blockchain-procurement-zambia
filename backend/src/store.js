@@ -18,6 +18,10 @@ export function dbStore(db) {
     async listTenders() {
       return (await db.tender.findMany({ orderBy: { createdAt: 'desc' } })).map(tenderView);
     },
+    async pageTenders({ skip, take }) {
+      const [items, total] = await Promise.all([db.tender.findMany({ orderBy: { createdAt: 'desc' }, skip, take }), db.tender.count()]);
+      return { items: items.map(tenderView), total };
+    },
     async getTender(reference) {
       const t = await db.tender.findUnique({ where: { reference } });
       return t ? tenderView(t) : null;

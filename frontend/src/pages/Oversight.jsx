@@ -4,15 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { History } from 'lucide-react';
 import { api } from '../lib/api.js';
-import { when } from '../lib/format.js';
+import { ALERT_STATUS as STATUS, plainReason, when } from '../lib/format.js';
 import { Badge, Button, Card, Field, Hash, Message, PageHeader, Score, Spinner, Textarea, useConfirm } from '../components/ui.jsx';
 
 export const historyLink = (reference) => `/oversight/history?ref=${encodeURIComponent(reference)}`;
 const MIN_REASON = 20; // as the back end requires
 
-const STATUS = {
-  OPEN: ['Not reviewed', 'danger'], REFERRED: ['Referred', 'warning'], MONITOR: ['Monitor', 'info'], CLEARED: ['Cleared', 'success'],
-};
 // Which decisions may follow which, as the chaincode enforces
 const NEXT = { OPEN: ['CLEARED', 'MONITOR', 'REFERRED'], MONITOR: ['CLEARED', 'REFERRED'], REFERRED: ['CLEARED'] };
 const DECISION = {
@@ -21,7 +18,7 @@ const DECISION = {
   REFERRED: ['Refer', 'Refer for investigation, for example to the ACC. Payments stay held.'],
 };
 const TABS = [['review', 'To review', (a) => a.status === 'OPEN'], ['referred', 'Referred', (a) => a.status === 'REFERRED'],
-  ['monitor', 'Monitor', (a) => a.status === 'MONITOR'], ['cleared', 'Cleared', (a) => a.status === 'CLEARED'], ['all', 'All', () => true]];
+  ['monitor', 'Monitoring', (a) => a.status === 'MONITOR'], ['cleared', 'Cleared', (a) => a.status === 'CLEARED'], ['all', 'All', () => true]];
 const MODEL = { supervised: 'Learned from past cases', unsupervised: 'Unusual pattern', graph: 'Bidder network' };
 
 function Decide({ alert, onDone }) {
@@ -103,7 +100,7 @@ function AlertDetail({ alert, reload, keep }) {
             <ol className="space-y-3">
               {reasons.map((r, i) => (
                 <li key={i} className="text-sm">
-                  <p className="text-slate-900">{r.text}</p>
+                  <p className="text-slate-900">{plainReason(r.text)}</p>
                   <div className="mt-1 flex items-center gap-3">
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
                       <span className="block h-full rounded-full bg-slate-500" style={{ width: `${(Math.abs(r.impact) / top) * 100}%` }} />
@@ -162,7 +159,7 @@ export default function Oversight() {
       {!alerts ? <Spinner /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
           <Card padded={false} className="xl:col-span-2">
-            <div role="tablist" aria-label="Filter alerts" className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 pt-2">
+            <div role="tablist" aria-label="Filter alerts" className="flex flex-wrap gap-x-1 border-b border-slate-200 px-3 pt-2">
               {TABS.map(([k, label, f]) => (
                 <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => { setTab(k); setSelected(null); }}
                   className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors duration-150 ${tab === k ? 'border-brand-700 text-brand-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
@@ -179,7 +176,7 @@ export default function Oversight() {
                       <span className="w-20 shrink-0 pt-0.5"><Score value={a.score} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-mono text-xs text-slate-600">{a.subjectId}</span>
-                        <span className="mt-0.5 block text-sm text-slate-900">{a.explanation?.reasons?.[0]?.text ?? 'No explanation stored'}</span>
+                        <span className="mt-0.5 block text-sm text-slate-900">{a.explanation?.reasons?.[0]?.text ? plainReason(a.explanation.reasons[0].text) : 'No explanation stored'}</span>
                         <span className="mt-1 block text-xs text-slate-600">{when(a.raisedAt)}</span>
                       </span>
                     </button>

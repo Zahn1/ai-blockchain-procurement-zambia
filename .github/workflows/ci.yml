@@ -48,6 +48,9 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - name: Known vulnerabilities (fails on high or critical)
+        run: npm audit --audit-level=high
+      - run: npm run lint
       - run: npx prisma generate
       - run: npm test -- --verbose --runInBand
 
@@ -81,5 +84,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Known vulnerabilities (fails on high or critical)
+        run: npm audit --audit-level=high
+      - run: npm run lint
       - run: npx vitest run
       - run: npx vite build

@@ -3,11 +3,9 @@
 //   - the hash of that decision is recorded on the ledger
 //   - authorised regulators see the complete history of any procurement, from tender publication to final payment
 import express from 'express';
-import { AuthError } from './auth.js';
 import { reportHash } from './evaluation.js';
+import { wrap, fail } from './http.js';
 
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
-const fail = (status, message) => new AuthError(status, message);
 export const DECISIONS = ['CLEARED', 'MONITOR', 'REFERRED'];
 export const MIN_REASON = 20;
 

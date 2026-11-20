@@ -1,6 +1,7 @@
 // Routes for sign-in (3.5.1) and the administrator's user and procuring-entity management.
 import express from 'express';
 import { hashPassword, publicUser, MIN_PASSWORD, PHONE, AuthError } from './auth.js';
+import { wrap, paging, pageOf } from './http.js';
 
 // Chapter 3 roles: 3.5.1 (administrator, officer, bidder, regulator), 3.5.5 (committee), 3.5.6 (inspector).
 // Bidders (SUPPLIER) are not created here: they register themselves and are verified against PACRA and ZRA (3.5.2).
@@ -10,7 +11,6 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CODE = /^[A-Z0-9]{2,12}$/;
 
 const bad = (message) => new AuthError(400, message);
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 
 export function authRoutes({ db, auth, committeeIdentities = [], inspectorIdentities = [], regulatorIdentities = [] }) {
   // Committee members and inspectors each sign ledger transactions with their own enrolled identity
@@ -52,9 +52,12 @@ export function authRoutes({ db, auth, committeeIdentities = [], inspectorIdenti
   // Administrator only from here
   const admin = [auth.requireAuth, auth.requireRole('ADMIN')];
 
-  r.get('/admin/users', admin, wrap(async (_req, res) => {
-    const users = await db.user.findMany({ orderBy: { createdAt: 'desc' }, include: { entity: true, supplier: true } });
-    res.json(users.map((u) => ({ ...publicUser(u), entity: u.entity?.code ?? null })));
+  r.get('/admin/users', admin, wrap(async (req, res) => {
+    const p = paging(req.query); // ?page= gives { items, total } (audit C5)
+    const users = await db.user.findMany({ orderBy: { createdAt: 'desc' }, include: { entity: true, supplier: true },
+      ...(p ? { skip: p.skip, take: p.take } : {}) });
+    const items = users.map((u) => ({ ...publicUser(u), entity: u.entity?.code ?? null }));
+    res.json(p ? pageOf(items, await db.user.count(), p) : items);
   }));
 
   r.post('/admin/users', admin, wrap(async (req, res) => {
@@ -153,9 +156,26 @@ export function authRoutes({ db, auth, committeeIdentities = [], inspectorIdenti
     res.json(entity);
   }));
 
-  r.get('/admin/audit', admin, wrap(async (_req, res) => {
-    const rows = await db.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { user: true } });
-    res.json(rows.map((a) => ({ at: a.createdAt, action: a.action, user: a.user?.email ?? null, detail: a.detail, ip: a.ip })));
+  // The audit log, newest first (audit C6): filter by user (email, or part of it), action (or its start, e.g. "login"),
+  // a date range (?from=2026-11-01&to=2026-11-10, days in Zambian time) and ?failed=1 for failures only. With ?page= it gives { items, total };
+  // without, the latest 100 entries, as before.
+  r.get('/admin/audit', admin, wrap(async (req, res) => {
+    const { user, action, from, to, failed } = req.query;
+    const DAY = /^\d{4}-\d{2}-\d{2}$/;
+    if ((from && !DAY.test(from)) || (to && !DAY.test(to))) throw bad('Give dates as YYYY-MM-DD.');
+    const where = {
+      ...(user ? { user: { email: { contains: String(user).trim().toLowerCase(), mode: 'insensitive' } } } : {}),
+      ...(action ? { action: { startsWith: String(action).trim() } } : {}),
+      // ?failed=1: refusals and failures only
+      ...(failed ? { OR: ['failed', 'lockout', 'locked', 'refused', 'mismatch'].map((w) => ({ action: { contains: w } })) } : {}),
+      ...(from || to ? { createdAt: { ...(from ? { gte: new Date(`${from}T00:00:00+02:00`) } : {}),
+        ...(to ? { lte: new Date(`${to}T23:59:59.999+02:00`) } : {}) } } : {}),
+    };
+    const p = paging(req.query);
+    const rows = await db.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, include: { user: true },
+      skip: p?.skip ?? 0, take: p?.take ?? 100 });
+    const items = rows.map((a) => ({ at: a.createdAt, action: a.action, user: a.user?.email ?? null, detail: a.detail, ip: a.ip }));
+    res.json(p ? pageOf(items, await db.auditLog.count({ where }), p) : items);
   }));
 
   return r;

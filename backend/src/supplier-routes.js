@@ -3,12 +3,12 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { hashPassword, MIN_PASSWORD, PHONE, AuthError } from './auth.js';
 import { verifySupplier, endOfDayInZambia, zambianDate } from './registries.js';
+import { wrap } from './http.js';
 
 const PACRA = /^\d{12}$/;
 const TPIN = /^\d{10}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 
 /** A random ledger code name for a supplier company, e.g. SUP-7K2Q9F. */
 export function newSupplierRef() {

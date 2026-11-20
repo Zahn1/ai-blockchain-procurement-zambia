@@ -168,8 +168,6 @@ const VIEWS = {
       <p id="qrRow" hidden>First log-in: scan this with your authenticator app, then enter its code.<br><img id="qr" alt="QR code for the authenticator app" width="160"></p>
       <p><button id="go">Log in</button></p></form><div id="out"></div>
       <p class="muted">No account? Suppliers can <a href="#/register">register</a>. Anyone can see the <a href="#/public">public records</a>.</p>`;
-    const demo = (await api('/demo', { auth: false })).data?.demoMode;
-    if (demo) note('out', 'info', `Presentation mode: log in once as the administrator (<code>admin@zppa.test</code>) and the presentation team is logged in for you.`);
     let step = null;
     $('email').focus();
     $('f').onsubmit = async (e) => {
@@ -193,7 +191,7 @@ const VIEWS = {
       store.current = data.user.email;
       save();
       // Presentation mode: the administrator's log-in brings in the whole presentation team
-      if (demo && data.user.role === 'ADMIN') {
+      if (data.user.role === 'ADMIN') { // refused (404) unless presentation mode is on
         const team = await api('/demo/sessions', { method: 'POST' });
         if (team.ok) {
           for (const t of team.data.sessions) store.all[t.user.email] = t;

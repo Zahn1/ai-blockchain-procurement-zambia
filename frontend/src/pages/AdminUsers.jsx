@@ -5,7 +5,7 @@ import { Plus, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ROLE_NAMES } from '../lib/format.js';
-import { Badge, Button, Card, Field, Input, Message, PageHeader, Select, Spinner, Table, useConfirm } from '../components/ui.jsx';
+import { Badge, Button, Card, Field, Input, Message, PageHeader, Select, Spinner, Table, useConfirm, Pagination, usePages } from '../components/ui.jsx';
 
 const STAFF_ROLES = ['OFFICER', 'COMMITTEE', 'INSPECTOR', 'REGULATOR', 'ADMIN'];
 const MIN_PASSWORD = 10; // as the back end requires
@@ -111,7 +111,9 @@ export default function AdminUsers() {
     try { await api(`/admin/users/${u.id}/reset-code`, { method: 'POST' }); setNotice(['success', `${u.name} will set up their authenticator again at their next sign-in.`]); await load(); } catch (err) { setNotice(['error', err.message]); }
   }
 
-  const rows = (users ?? []).filter((u) => (!role || u.role === role) && `${u.name} ${u.email} ${u.companyName ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const allRows = (users ?? []).filter((u) => (!role || u.role === role) && `${u.name} ${u.email} ${u.companyName ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+
+  const [rows, pager] = usePages(allRows);
 
   return (
     <>
@@ -144,7 +146,7 @@ export default function AdminUsers() {
           </div>
         </div>
         {!users ? <Spinner /> : (
-          <Table rows={rows} rowKey={(u) => u.id} empty="No users match." columns={[
+          <><Table rows={rows} rowKey={(u) => u.id} empty="No users match." columns={[
             { key: 'name', label: 'Name', render: (u) => <>{u.name}{u.id === me.id && <span className="ml-1 text-slate-500">(you)</span>}<br /><span className="text-xs text-slate-500">{u.email}</span></> },
             { key: 'role', label: 'Role', render: (u) => (u.role === 'SUPPLIER' || u.id === me.id
               ? <>{ROLE_NAMES[u.role]}{u.companyName && <><br /><span className="text-xs text-slate-500">{u.companyName}</span></>}</>
@@ -167,10 +169,10 @@ export default function AdminUsers() {
                   : <Button variant="secondary" className="min-h-8 px-3 py-1" onClick={() => change(u, { status: 'ACTIVE' }, `${u.name} is active again.`)}>Reactivate</Button>}
               </span>
             ) },
-          ]} />
+          ]} /><Pagination {...pager} /></>
         )}
       </Card>
-      {users && <p className="mt-3 text-xs text-slate-500">{rows.length} of {users.length} users, newest first</p>}
+      {users && <p className="mt-3 text-xs text-slate-500">{allRows.length} of {users.length} users, newest first</p>}
       {dialog}
     </>
   );

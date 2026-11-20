@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { ROLE_NAMES, day, kwacha, kwachaShort, when } from '../lib/format.js';
+import { ROLE_NAMES, day, kwacha, kwachaShort, when, plainReason } from '../lib/format.js';
 import { contractLink, contractStage } from './Contracts.jsx';
 import { Badge, Card, Figures, Message, NextStep, PageHeader, Score, Spinner, Table } from '../components/ui.jsx';
 
@@ -104,7 +104,7 @@ function TopAlerts() {
       { key: 'id', label: 'Alert', mono: true },
       { key: 'subjectId', label: 'On', render: (a) => <span><span className="text-xs text-slate-500"><span className="capitalize">{a.subjectType}</span></span><br /><span className="font-mono text-xs">{a.subjectId}</span></span> },
       { key: 'score', label: 'Score', align: 'right', render: (a) => <Score value={a.score} /> },
-      { key: 'why', label: 'Main reason', wide: true, render: (a) => a.explanation?.reasons?.[0]?.text ?? <span className="text-slate-500">–</span> },
+      { key: 'why', label: 'Main reason', wide: true, render: (a) => (a.explanation?.reasons?.[0]?.text ? plainReason(a.explanation.reasons[0].text) : null) ?? <span className="text-slate-500">–</span> },
     ]} />
   );
 }

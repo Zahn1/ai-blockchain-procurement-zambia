@@ -20,6 +20,7 @@ import { demoRoutes } from './demo-routes.js';
 import { securityHeaders, rateLimit, PROTOTYPE_CSP } from './protection.js';
 import { upload, requestError } from './uploads.js';
 import { createReconciler } from './reconcile.js';
+import { wrap, paging, pageOf } from './http.js';
 
 
 const ID = /^[A-Za-z0-9._/-]{3,64}$/;
@@ -29,19 +30,22 @@ const noRisk = { assess: async () => null, disabled: true }; // no AI service co
 
 export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, registries, ifmis, notifier = silent, risk = noRisk,
   committeeIdentities = defaultCommittee, inspectorIdentities = defaultInspectors, regulatorIdentities = defaultRegulators,
-  shamirOpening = config.shamirOpening, demoMode = config.demoMode, limits = config.limits }) {
+  shamirOpening = config.shamirOpening, demoMode = config.demoMode, limits = config.limits, trustProxy = config.trustProxy }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', trustProxy); // audit S6: the real client address for the per-address limits
   app.use(securityHeaders);
   app.use(express.json({ limit: '100kb' }));
   app.use(['/api/auth/login', '/api/auth/setup', '/api/auth/code', '/api/auth/password'], rateLimit({ max: limits.signIn, minutes: 15,
     message: 'Too many sign-in attempts from this connection. Wait 15 minutes and try again.' }));
   app.use('/api/register', rateLimit({ max: limits.register, minutes: 60,
     message: 'Too many registrations from this connection. Wait an hour and try again.' }));
-  // The old prototype page keeps its script inline, so only its own files get the looser policy
-  app.use(express.static(path.join(root, 'public'), { setHeaders: (res) => res.set('Content-Security-Policy', PROTOTYPE_CSP) }));
+  // The old single-page prototype (backend/public) is served only in presentation mode (audit U6). It keeps its script
+  // inline, so only its own files get the looser policy.
+  if (demoMode) {
+    app.use(express.static(path.join(root, 'public'), { setHeaders: (res) => res.set('Content-Security-Policy', PROTOTYPE_CSP) }));
+  }
 
-  const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
   const bad = (res, message) => res.status(400).json({ error: message });
   const officer = [auth.requireAuth, auth.requireRole('OFFICER')];
   const bidder = [auth.requireAuth, auth.requireRole('SUPPLIER')];
@@ -100,8 +104,13 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
     res.status(201).json(record);
   }));
 
-  app.get('/api/tenders', wrap(async (_req, res) => {
-    res.json(await store.listTenders());
+  // The whole list, or one page of it with ?page= (audit C5)
+  app.get('/api/tenders', wrap(async (req, res) => {
+    const p = paging(req.query);
+    if (!p) return res.json(await store.listTenders());
+    const { items, total } = store.pageTenders ? await store.pageTenders(p)
+      : await store.listTenders().then((all) => ({ items: all.slice(p.skip, p.skip + p.take), total: all.length }));
+    res.json(pageOf(items, total, p));
   }));
 
   // Sign-in is optional here: a session, if sent, must be valid; without one the caller is the public.
