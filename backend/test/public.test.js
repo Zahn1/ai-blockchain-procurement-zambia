@@ -76,6 +76,17 @@ const expectNoPersonalData = (text) => {
   expect(text).not.toMatch(/@[a-z0-9-]+\.[a-z]/i); // no email addresses at all
 };
 
+describe('Landing page figures', () => {
+  test('counts tenders, open tenders, contracts and payments made, without signing in', async () => {
+    await db.tender.create({ data: { reference: 'ZPPA/MOH/2026/0902', title: 'Supply of desks', fileName: 't.pdf', docHash: 'a'.repeat(64),
+      cid: 'bafyopen', closingTime: new Date(Date.now() + 86_400_000), txId: 'tx-open', block: 2, publishedById: officer.user.id } });
+    const res = await request(app).get('/api/public/summary');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ tenders: 2, openTenders: 1, contracts: 1, payments: 1, paidNgwee: 6_000_000 });
+    expectNoPersonalData(JSON.stringify(res.body));
+  });
+});
+
 describe('Search without signing in', () => {
   test('finds tenders, contracts and payments', async () => {
     const res = await request(app).get('/api/public/search');

@@ -1,8 +1,9 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth.jsx';
 import Layout from './components/Layout.jsx';
 import { Spinner } from './components/ui.jsx';
 import SignIn from './pages/SignIn.jsx';
+import Landing from './pages/Landing.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Tenders from './pages/Tenders.jsx';
 import PublishTender from './pages/PublishTender.jsx';
@@ -33,7 +34,7 @@ const PAGES = { '/tenders': Tenders, '/bids': Bids, '/evaluation': Evaluation, '
   '/admin/users': AdminUsers, '/admin/bidders': AdminBidders, '/admin/audit': AuditLog, '/public': PublicPortal };
 
 export default function App() {
-  const { user, loading } = useAuth();
+  const { user, loading, notice } = useAuth();
   if (loading) return <Spinner label="Signing you in…" />;
   // A temporary password from the administrator must be changed before anything else (audit U2)
   if (user?.mustChangePassword) {
@@ -47,7 +48,11 @@ export default function App() {
       <Route path="/terms" element={<TermsOfUse />} />
       {!user && <Route path="/public" element={<PublicShell width="max-w-7xl"><div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"><PublicPortal /></div></PublicShell>} />}
       {!user ? (
-        <Route path="*" element={<SignIn />} />
+        <>
+          {/* After signing out or a session ending, the sign-in page with its message; otherwise the landing page */}
+          <Route index element={notice ? <SignIn /> : <Landing />} />
+          <Route path="*" element={<SignIn />} />
+        </>
       ) : (
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
@@ -57,6 +62,7 @@ export default function App() {
           })}
           <Route path="/tender" element={<TenderDetail />} />
           <Route path="/account" element={<Account />} />
+          <Route path="/sign-in" element={<Navigate to="/" replace />} />
           {user.role === 'OFFICER' && <Route path="/tenders/new" element={<PublishTender />} />}
           {user.role === 'SUPPLIER' && <Route path="/bids/new" element={<SubmitBid />} />}
           {['OFFICER', 'COMMITTEE'].includes(user.role) && <Route path="/evaluation/tender" element={<EvaluationTender />} />}

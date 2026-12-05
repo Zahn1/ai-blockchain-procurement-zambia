@@ -37,6 +37,7 @@ test.each([
     modelVersion: 'risk-1.0.0', raisedAt: past, decisions: [], explanation: { reasons: [{ text: 'Only 1 bidder.', model: 'supervised', impact: 2 }], matchesLedger: true } }]] }, 'Risk alerts'],
   ['reports', REGULATOR, '/reports', {}, 'Reports'],
   ['users', ADMIN, '/admin/users', { 'GET /admin/users': [200, [{ id: 'u1', name: 'Mwila Banda', email: 'o@x.test', role: 'OFFICER', status: 'ACTIVE', totpEnabled: true }]], 'GET /admin/entities': [200, []] }, 'Users'],
+  ['landing page', null, '/', { 'GET /public/summary': [200, { tenders: 31, openTenders: 0, contracts: 21, payments: 20, paidNgwee: 91_150_000 }] }, /Government tenders anyone can check/],
   ['public portal', null, '/public', { 'GET /public/search?q=': [200, { tenders: [], contracts: [], payments: [] }] }, 'Public procurement records'],
   ['registration', null, '/register', {}, 'Register as a bidder'],
   ['privacy notice', null, '/privacy', {}, 'Privacy notice'],

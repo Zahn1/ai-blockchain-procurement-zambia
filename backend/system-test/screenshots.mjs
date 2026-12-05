@@ -39,7 +39,8 @@ console.log(`Using ${tenderRef} / ${awardId}`);
 
 const SHOTS = {
   public: [null, [
-    ['01-sign-in', '/', 'Sign-in: password, then the code from an authenticator app'],
+    ['00-landing', '/', 'Landing page for visitors who are not signed in'],
+    ['01-sign-in', '/sign-in', 'Sign-in: password, then the code from an authenticator app'],
     ['02-register', '/register', 'Bidder registration, checked against PACRA and ZRA'],
     ['03-public-search', `/public?q=${search}`, 'Public portal: tenders, contracts and payments, without signing in'],
     ['04-public-verify', '/public?tab=verify', 'Public portal: checking a document against its hash on the ledger'],

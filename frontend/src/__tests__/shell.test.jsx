@@ -58,7 +58,7 @@ test('while the second step is switched off, the password alone signs in', async
   sessionStorage.clear();
   serve(null, { 'POST /auth/login': [200, { next: 'done', token: 't', user: { id: 'o1', name: 'Mwila Banda', role: 'OFFICER' } }],
     'GET /dashboard': [200, { figures: {} }], 'GET /tenders': [200, []] });
-  at('/');
+  at('/sign-in');
   fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'officer@moh.test' } });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-password' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Continue' }).closest('form'));

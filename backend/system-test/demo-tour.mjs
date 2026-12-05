@@ -84,6 +84,10 @@ async function typeInto(selector, text) {
 
 // ---- Part 1: typed live -----------------------------------------------------------------------------------------
 await open(null, '/');
+await caption('HOME', 'The landing page: what the system does, how a tender stays honest, and <b>where each visitor starts</b>.');
+await sleep(PAUSE);
+await scrollThrough();
+await open(null, '/sign-in');
 await caption('3.5.1', 'Logging in. First, the right email with a <b>wrong password</b>…');
 await typeInto('input[type=email]', 'officer@moh.test');
 await typeInto('input[type=password]', 'not-the-password');

@@ -49,7 +49,7 @@ test('with a temporary password, only the change-password page is shown', async 
 
 test('the sign-in page says what to do about a forgotten password', async () => {
   serve(null, {});
-  at('/');
+  at('/sign-in');
   expect(await screen.findByText('Forgot your password?')).toBeInTheDocument();
   expect(screen.getByText(/Ask your system administrator to set a temporary one/)).toBeInTheDocument();
 });

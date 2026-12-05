@@ -22,6 +22,17 @@ export function publicRoutes({ db, ledger, officerIdentity, publisherName = 'ZPP
     return (await db.supplier.findUnique({ where: { pacraNumber } }))?.companyName ?? null;
   }
 
+  // Headline figures for the landing page: counts and totals only, nothing that names a person or a bid
+  r.get('/public/summary', wrap(async (_req, res) => {
+    const [tenders, open, contracts, paid] = await Promise.all([
+      db.tender.count(),
+      db.tender.count({ where: { closingTime: { gt: new Date() } } }),
+      db.contract.count(),
+      db.milestone.aggregate({ where: { paymentStatus: 'PAID' }, _sum: { amountNgwee: true }, _count: true }),
+    ]);
+    res.json({ tenders, openTenders: open, contracts, payments: paid._count, paidNgwee: Number(paid._sum.amountNgwee ?? 0n) });
+  }));
+
   // Search tenders, contracts and payments by reference, title, company or IFMIS reference
   r.get('/public/search', wrap(async (req, res) => {
     const q = String(req.query.q ?? '').trim();
