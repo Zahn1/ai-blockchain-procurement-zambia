@@ -45,6 +45,25 @@ export function zraStandIn({ key } = {}) {
   return r;
 }
 
+/**
+ * Read-only view of the PACRA and ZRA stand-in registers, for the small demonstration site in the front end
+ * (/stand-ins). Fictional records only, so no key is needed; server.js mounts it only while the stand-ins are in use.
+ */
+export function standInRegisters() {
+  const r = express.Router();
+  const matches = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q));
+  r.get('/pacra/companies', (req, res) => {
+    const q = String(req.query.q ?? '').trim().toLowerCase();
+    res.json(pacraCompanies.filter((c) => matches(q, c.registrationNumber, c.name)));
+  });
+  r.get('/zra/taxpayers', (req, res) => {
+    const q = String(req.query.q ?? '').trim().toLowerCase();
+    const withName = zraTaxpayers.map((t) => ({ ...t, name: pacraCompanies.find((c) => c.registrationNumber === t.registrationNumber)?.name ?? null }));
+    res.json(withName.filter((t) => matches(q, t.tpin, t.name)));
+  });
+  return r;
+}
+
 // Stand-in for IFMIS, the government payment system (Chapter 3, 3.5.6). It accepts payment instructions and returns
 // a payment reference. The same payment ID always gets the same reference, so a retried instruction is not paid twice.
 // Like the real system it keeps its records: given a file, references carry on after a restart instead of repeating.

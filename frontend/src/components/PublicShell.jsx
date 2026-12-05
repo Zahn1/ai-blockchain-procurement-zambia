@@ -24,6 +24,7 @@ export default function PublicShell({ children, width = 'max-w-5xl' }) {
           <span className="flex flex-wrap gap-x-4 gap-y-1">
             <Link to="/privacy" className="hover:text-slate-800 hover:underline">Privacy notice</Link>
             <Link to="/terms" className="hover:text-slate-800 hover:underline">Terms of use</Link>
+            <Link to="/stand-ins" className="hover:text-slate-800 hover:underline">Test registries (PACRA, ZRA)</Link>
             <span>ZCAS University · BSc Information Technology project</span>
           </span>
         </div>

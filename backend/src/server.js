@@ -10,7 +10,7 @@ import { createAuth } from './auth.js';
 import { registryClients } from './registries.js';
 import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'node:url';
-import { pacraStandIn, zraStandIn, ifmisStandIn, smsStandIn, STANDIN_HEADER } from './standins/services.js';
+import { standInRegisters, pacraStandIn, zraStandIn, ifmisStandIn, smsStandIn, STANDIN_HEADER } from './standins/services.js';
 import { createNotifier, smsClient } from './notify.js';
 import { ifmisClient } from './ifmis.js';
 import { aiClient, createRisk } from './risk.js';
@@ -44,6 +44,8 @@ app.use('/stand-in/pacra', pacraStandIn({ key }));
 app.use('/stand-in/zra', zraStandIn({ key }));
 app.use('/stand-in/ifmis', ifmisStandIn({ key, file: fileURLToPath(new URL('../data/ifmis-standin.json', import.meta.url)) })); // 3.5.6
 app.use('/stand-in/sms', smsStandIn({ key, demoMode: config.demoMode })); // 3.5.10
+// The demonstration site for the PACRA and ZRA stand-ins (front end /stand-ins), only while the stand-ins are in use
+if ([config.pacraUrl, config.zraUrl].every((u) => u.includes('/stand-in/'))) app.use('/api/stand-ins', standInRegisters());
 const server = app.listen(config.port, () => {
   console.log(`Procurement prototype on http://localhost:${config.port}`);
   // Audit S8: make it impossible to miss that a demonstration setting is on

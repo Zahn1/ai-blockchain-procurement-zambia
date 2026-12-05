@@ -1,7 +1,7 @@
 // Audit S3: the stand-in IFMIS, SMS, PACRA and ZRA services answer only the back end, which sends STANDIN_KEY.
 import express from 'express';
 import request from 'supertest';
-import { pacraStandIn, zraStandIn, ifmisStandIn, smsStandIn, STANDIN_HEADER } from '../src/standins/services.js';
+import { standInRegisters, pacraStandIn, zraStandIn, ifmisStandIn, smsStandIn, STANDIN_HEADER } from '../src/standins/services.js';
 import { ifmisClient } from '../src/ifmis.js';
 import { smsClient } from '../src/notify.js';
 import { registryClients } from '../src/registries.js';
@@ -51,4 +51,27 @@ test('the back end\'s own clients send the key', async () => {
   } finally {
     server.close();
   }
+});
+
+describe('the demonstration view of the PACRA and ZRA stand-in registers', () => {
+  const viewer = () => { const app = express(); app.use('/api/stand-ins', standInRegisters()); return app; };
+
+  test('lists the fictional companies, and searches by number or name, without the key', async () => {
+    const all = await request(viewer()).get('/api/stand-ins/pacra/companies');
+    expect(all.status).toBe(200);
+    expect(all.body.length).toBeGreaterThanOrEqual(8);
+    expect(all.body[0]).toMatchObject({ registrationNumber: '120260000101', name: 'Alpha Computers Limited', status: 'ACTIVE' });
+    const byName = await request(viewer()).get('/api/stand-ins/pacra/companies').query({ q: 'delta' });
+    expect(byName.body).toEqual([expect.objectContaining({ registrationNumber: '120260000104', status: 'DEREGISTERED' })]);
+  });
+
+  test('lists taxpayers with the company name and tax clearance, and searches by TPIN', async () => {
+    const res = await request(viewer()).get('/api/stand-ins/zra/taxpayers').query({ q: '1000000105' });
+    expect(res.body).toEqual([{ tpin: '1000000105', registrationNumber: '120260000105', name: 'Echo Medical Supplies Limited',
+      clearance: { number: 'TCC-2025-0105', status: 'EXPIRED', expiry: '2026-06-30' } }]);
+  });
+
+  test('is read-only: nothing can be added or changed', async () => {
+    expect((await request(viewer()).post('/api/stand-ins/pacra/companies').send({})).status).toBe(404);
+  });
 });

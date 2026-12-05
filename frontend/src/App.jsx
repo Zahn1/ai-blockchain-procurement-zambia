@@ -26,6 +26,7 @@ import PublicShell from './components/PublicShell.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Account from './pages/Account.jsx';
 import { PrivacyNotice, TermsOfUse } from './pages/Policies.jsx';
+import { PacraStandIn, StandInsHome, ZraStandIn } from './pages/StandIns.jsx';
 import { NAV } from './nav.js';
 
 // The page for each sidebar section
@@ -46,6 +47,10 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/privacy" element={<PrivacyNotice />} />
       <Route path="/terms" element={<TermsOfUse />} />
+      {/* Demonstration site for the PACRA and ZRA stand-ins that registration is checked against (3.5.2) */}
+      <Route path="/stand-ins" element={<StandInsHome />} />
+      <Route path="/stand-ins/pacra" element={<PacraStandIn />} />
+      <Route path="/stand-ins/zra" element={<ZraStandIn />} />
       {!user && <Route path="/public" element={<PublicShell width="max-w-7xl"><div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"><PublicPortal /></div></PublicShell>} />}
       {!user ? (
         <>
