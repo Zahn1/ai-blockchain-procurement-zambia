@@ -11,6 +11,7 @@ import { registryClients } from './registries.js';
 import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'node:url';
 import { standInRegisters, pacraStandIn, zraStandIn, ifmisStandIn, smsStandIn, STANDIN_HEADER } from './standins/services.js';
+import { registryStore } from './standins/registry-store.js';
 import { createNotifier, smsClient } from './notify.js';
 import { ifmisClient } from './ifmis.js';
 import { aiClient, createRisk } from './risk.js';
@@ -40,12 +41,14 @@ const risk = createRisk({ db, ledger, auth, ai: aiClient({ url: config.aiUrl }),
 
 const app = createApp({ ledger, ipfs, store: dbStore(db), keys, receiptSigner, db, auth, registries, ifmis, notifier, risk });
 // Stand-in PACRA and ZRA services (3.5.2), reached by the back end over HTTP like the real ones
-app.use('/stand-in/pacra', pacraStandIn({ key }));
-app.use('/stand-in/zra', zraStandIn({ key }));
+// One register for both stand-ins, including test companies an administrator adds for a demonstration
+const registers = registryStore({ file: fileURLToPath(new URL('../data/registries-standin.json', import.meta.url)) });
+app.use('/stand-in/pacra', pacraStandIn({ key, store: registers }));
+app.use('/stand-in/zra', zraStandIn({ key, store: registers }));
 app.use('/stand-in/ifmis', ifmisStandIn({ key, file: fileURLToPath(new URL('../data/ifmis-standin.json', import.meta.url)) })); // 3.5.6
 app.use('/stand-in/sms', smsStandIn({ key, demoMode: config.demoMode })); // 3.5.10
 // The demonstration site for the PACRA and ZRA stand-ins (front end /stand-ins), only while the stand-ins are in use
-if ([config.pacraUrl, config.zraUrl].every((u) => u.includes('/stand-in/'))) app.use('/api/stand-ins', standInRegisters());
+if ([config.pacraUrl, config.zraUrl].every((u) => u.includes('/stand-in/'))) app.use('/api/stand-ins', standInRegisters({ store: registers, auth }));
 const server = app.listen(config.port, () => {
   console.log(`Procurement prototype on http://localhost:${config.port}`);
   // Audit S8: make it impossible to miss that a demonstration setting is on

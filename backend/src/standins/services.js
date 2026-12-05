@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import express from 'express';
-import { pacraCompanies, zraTaxpayers } from './registry-data.js';
+import { registryStore, RegistryError } from './registry-store.js';
 
 export const STANDIN_HEADER = 'x-standin-key';
 
@@ -23,22 +23,22 @@ export function requireStandinKey(key, open = () => false) {
   };
 }
 
-export function pacraStandIn({ key } = {}) {
+export function pacraStandIn({ key, store = registryStore() } = {}) {
   const r = express.Router();
   r.use(requireStandinKey(key));
   r.get('/api/companies/:registrationNumber', (req, res) => {
-    const company = pacraCompanies.find((c) => c.registrationNumber === req.params.registrationNumber);
+    const company = store.company(req.params.registrationNumber);
     if (!company) return res.status(404).json({ error: 'No company with that registration number.' });
     res.json(company);
   });
   return r;
 }
 
-export function zraStandIn({ key } = {}) {
+export function zraStandIn({ key, store = registryStore() } = {}) {
   const r = express.Router();
   r.use(requireStandinKey(key));
   r.get('/api/taxpayers/:tpin', (req, res) => {
-    const taxpayer = zraTaxpayers.find((t) => t.tpin === req.params.tpin);
+    const taxpayer = store.taxpayer(req.params.tpin);
     if (!taxpayer) return res.status(404).json({ error: 'No taxpayer with that TPIN.' });
     res.json(taxpayer);
   });
@@ -46,20 +46,39 @@ export function zraStandIn({ key } = {}) {
 }
 
 /**
- * Read-only view of the PACRA and ZRA stand-in registers, for the small demonstration site in the front end
- * (/stand-ins). Fictional records only, so no key is needed; server.js mounts it only while the stand-ins are in use.
+ * The PACRA and ZRA stand-in registers for the small demonstration site in the front end (/stand-ins). Anyone may
+ * read them (fictional records only). Adding a test company needs a signed-in administrator: the stand-ins then
+ * confirm it at registration, so it must not be open to everyone. server.js mounts this only while the stand-ins
+ * are in use.
  */
-export function standInRegisters() {
+export function standInRegisters({ store = registryStore(), auth } = {}) {
   const r = express.Router();
   const matches = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q));
+  const named = (t) => ({ ...t, name: store.company(t.registrationNumber)?.name ?? null });
   r.get('/pacra/companies', (req, res) => {
     const q = String(req.query.q ?? '').trim().toLowerCase();
-    res.json(pacraCompanies.filter((c) => matches(q, c.registrationNumber, c.name)));
+    res.json(store.companies().filter((c) => matches(q, c.registrationNumber, c.name)));
   });
   r.get('/zra/taxpayers', (req, res) => {
     const q = String(req.query.q ?? '').trim().toLowerCase();
-    const withName = zraTaxpayers.map((t) => ({ ...t, name: pacraCompanies.find((c) => c.registrationNumber === t.registrationNumber)?.name ?? null }));
-    res.json(withName.filter((t) => matches(q, t.tpin, t.name)));
+    res.json(store.taxpayers().map(named).filter((t) => matches(q, t.tpin, t.name)));
+  });
+  if (auth) {
+    r.post('/companies', express.json(), auth.requireAuth, auth.requireRole('ADMIN'), async (req, res, next) => {
+      try {
+        const { company, taxpayer } = store.add(req.body ?? {});
+        await auth.audit(req.user.id, 'standin.company_added', { registrationNumber: company.registrationNumber, tpin: taxpayer.tpin,
+          status: company.status, clearance: taxpayer.clearance?.status ?? 'NONE' }, req.ip);
+        res.status(201).json({ company, taxpayer: named(taxpayer) });
+      } catch (err) { next(err); }
+    });
+  }
+  // Errors answered here: this router is mounted after the app's own error handler
+  r.use((err, _req, res, _next) => {
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request was not valid JSON.' });
+    if (err instanceof RegistryError || err.status) return res.status(err.status ?? 400).json({ error: err.message });
+    console.error(err);
+    return res.status(500).json({ error: 'Something went wrong.' });
   });
   return r;
 }

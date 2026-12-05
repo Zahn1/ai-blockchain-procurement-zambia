@@ -1,7 +1,7 @@
 // The demonstration site for the PACRA and ZRA stand-ins.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { at, serve } from './helpers.jsx';
+import { at, calls, serve } from './helpers.jsx';
 
 const COMPANIES = [
   { registrationNumber: '120260000101', name: 'Alpha Computers Limited', type: 'Private Company Limited by Shares', status: 'ACTIVE', incorporated: '2014-03-11' },
@@ -63,4 +63,26 @@ test('when the system uses the real services, the site says the registers are no
   serve(null, { 'GET /stand-ins/pacra/companies': [404, { error: 'Not found' }], 'GET /stand-ins/zra/taxpayers': [404, { error: 'Not found' }] });
   at('/stand-ins');
   expect(await screen.findByText(/only shown while the system uses its own stand-ins/)).toBeInTheDocument();
+});
+
+test('a visitor who is not an administrator is told how to add a test company, but sees no form', async () => {
+  serve(null, REGISTERS);
+  at('/stand-ins');
+  expect(await screen.findByRole('heading', { name: 'Add a test company' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Sign in as an administrator' })).toHaveAttribute('href', '/sign-in');
+  expect(screen.queryByLabelText('Company name')).not.toBeInTheDocument();
+});
+
+test('an administrator adds a test company and is given its PACRA number and TPIN', async () => {
+  const ADMIN = { id: 'a1', name: 'System Administrator', role: 'ADMIN' };
+  const created = { company: { registrationNumber: '120260000109', name: 'India Paper Supplies Limited', status: 'ACTIVE', addedForDemo: true },
+    taxpayer: { tpin: '1000000109', registrationNumber: '120260000109', name: 'India Paper Supplies Limited', clearance: { number: 'TCC-2026-0109', status: 'VALID', expiry: '2099-12-05' } } };
+  serve(ADMIN, { ...REGISTERS, 'POST /stand-ins/companies': [201, created] });
+  at('/stand-ins');
+  fireEvent.change(await screen.findByLabelText(/Company name/), { target: { value: 'India Paper Supplies Limited' } });
+  fireEvent.click(screen.getByLabelText('Expired'));
+  fireEvent.submit(screen.getByRole('button', { name: 'Add test company' }).closest('form'));
+  expect(await screen.findByText('India Paper Supplies Limited is on both registers')).toBeInTheDocument();
+  expect(screen.getByText('120260000109')).toBeInTheDocument();
+  expect(JSON.parse(calls.find((c) => c.path === '/stand-ins/companies').body)).toEqual({ name: 'India Paper Supplies Limited', status: 'ACTIVE', clearance: 'EXPIRED' });
 });

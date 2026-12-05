@@ -1,12 +1,13 @@
 // A small demonstration site for the PACRA and ZRA stand-ins (Chapter 3, 3.5.2): the fictional company register and
 // taxpayer records that bidder registration is checked against. Read-only; plainer than the procurement system, and
 // clearly marked as test data so it is never mistaken for the real PACRA or ZRA.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Building, FlaskConical, Receipt, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building, FlaskConical, Plus, Receipt, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { day } from '../lib/format.js';
-import { Badge, Field, Input, Message, Spinner } from '../components/ui.jsx';
+import { useAuth } from '../lib/auth.jsx';
+import { Badge, Button, Field, Input, Message, Spinner } from '../components/ui.jsx';
 
 const WRAP = 'mx-auto max-w-5xl px-4 sm:px-6';
 const SITES = {
@@ -16,11 +17,10 @@ const SITES = {
 
 function useRecords(path) {
   const [state, setState] = useState({ rows: null, error: '' });
-  useEffect(() => {
-    api(path).then((rows) => setState({ rows, error: '' }))
-      .catch(() => setState({ rows: [], error: 'The stand-in registers are not available. They are only shown while the system uses its own stand-ins.' }));
-  }, [path]);
-  return state;
+  const load = useCallback(() => api(path).then((rows) => setState({ rows, error: '' }))
+    .catch(() => setState({ rows: [], error: 'The stand-in registers are not available. They are only shown while the system uses its own stand-ins.' })), [path]);
+  useEffect(() => { load(); }, [load]);
+  return { ...state, reload: load };
 }
 
 function StandInShell({ site, children }) {
@@ -88,9 +88,64 @@ function Table({ head, children }) {
   );
 }
 
+const DemoTag = ({ row }) => (row.addedForDemo ? <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-600">Added for demo</span> : null);
+
+// Administrators add a test company to both stand-ins; it can then register as a bidder (or be refused, by design)
+function AddCompany({ onAdded }) {
+  const { user } = useAuth();
+  const [form, setForm] = useState({ name: '', status: 'ACTIVE', clearance: 'VALID' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [added, setAdded] = useState(null);
+  if (user?.role !== 'ADMIN') {
+    return (
+      <p className="mt-4 text-sm text-slate-600">Need another company for a demonstration? <Link to="/sign-in" className="font-medium text-brand-700 hover:underline">Sign in
+        as an administrator</Link> and come back here to add a test company.</p>
+    );
+  }
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true); setError(''); setAdded(null);
+    try {
+      const r = await api('/stand-ins/companies', { body: form });
+      setAdded(r);
+      setForm({ name: '', status: 'ACTIVE', clearance: 'VALID' });
+      onAdded();
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  const choice = (name, value, label) => (
+    <label className="flex items-center gap-2 text-sm text-slate-800">
+      <input type="radio" name={name} value={value} checked={form[name] === value} onChange={set(name)} className="h-4 w-4 accent-brand-700" />{label}
+    </label>
+  );
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-5 rounded-md border border-slate-200 p-5">
+      <Field label="Company name" id="sc-name" hint="A made-up name, for example India Paper Supplies Limited">
+        <Input id="sc-name" required minLength={3} maxLength={120} value={form.name} onChange={set('name')} />
+      </Field>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <fieldset><legend className="text-sm font-medium text-slate-900">PACRA status</legend>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">{choice('status', 'ACTIVE', 'Active')}{choice('status', 'DEREGISTERED', 'Deregistered')}</div></fieldset>
+        <fieldset><legend className="text-sm font-medium text-slate-900">ZRA tax clearance</legend>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">{choice('clearance', 'VALID', 'Valid for a year')}{choice('clearance', 'EXPIRED', 'Expired')}{choice('clearance', 'NONE', 'None')}</div></fieldset>
+      </div>
+      {error && <Message tone="error">{error}</Message>}
+      {added && (
+        <Message tone="success" title={`${added.company.name} is on both registers`}>
+          PACRA number <span className="font-mono">{added.company.registrationNumber}</span> and TPIN <span className="font-mono">{added.taxpayer.tpin}</span>.
+          {' '}{outcome(added.company, added.taxpayer)}. To register it as a bidder, sign out and use these numbers on the registration page.
+        </Message>
+      )}
+      <Button type="submit" busy={busy}><Plus className="h-4 w-4" aria-hidden />Add test company</Button>
+    </form>
+  );
+}
+
 export function StandInsHome() {
   const companies = useRecords('/stand-ins/pacra/companies');
   const taxpayers = useRecords('/stand-ins/zra/taxpayers');
+  const reload = () => { companies.reload(); taxpayers.reload(); };
   const rows = useMemo(() => (companies.rows ?? []).map((c) => ({ company: c, taxpayer: (taxpayers.rows ?? []).find((t) => t.registrationNumber === c.registrationNumber) })),
     [companies.rows, taxpayers.rows]);
   return (
@@ -117,7 +172,7 @@ export function StandInsHome() {
           <Table head={['Company', 'PACRA number', 'TPIN', 'At registration']}>
             {rows.map(({ company, taxpayer }) => (
               <tr key={company.registrationNumber}>
-                <td className="px-4 py-3 font-medium text-slate-900">{company.name}</td>
+                <td className="px-4 py-3 font-medium text-slate-900">{company.name}<DemoTag row={company} /></td>
                 <td className="px-4 py-3 font-mono">{company.registrationNumber}</td>
                 <td className="px-4 py-3 font-mono">{taxpayer?.tpin ?? '–'}</td>
                 <td className="px-4 py-3 text-slate-700">{outcome(company, taxpayer)}</td>
@@ -126,6 +181,14 @@ export function StandInsHome() {
           </Table>
         )}
       </div>
+      {!companies.error && (
+        <>
+          <h2 className="mt-12 text-xl font-semibold text-slate-900">Add a test company</h2>
+          <p className="mt-1 text-sm text-slate-600">It goes on both registers, with the next PACRA number and TPIN, and is kept after a restart.
+            Choose a deregistered company or a missing or expired tax clearance to show a refusal.</p>
+          <AddCompany onAdded={reload} />
+        </>
+      )}
     </StandInShell>
   );
 }
@@ -152,7 +215,7 @@ export function PacraStandIn() {
             {shown.map((c) => (
               <tr key={c.registrationNumber}>
                 <td className="px-4 py-3 font-mono">{c.registrationNumber}</td>
-                <td className="px-4 py-3 font-medium text-slate-900">{c.name}</td>
+                <td className="px-4 py-3 font-medium text-slate-900">{c.name}<DemoTag row={c} /></td>
                 <td className="px-4 py-3 text-slate-600">{c.type}</td>
                 <td className="px-4 py-3">{companyStatus(c.status)}</td>
                 <td className="px-4 py-3 text-slate-600">{day(c.incorporated)}</td>
