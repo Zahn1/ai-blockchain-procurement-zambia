@@ -66,7 +66,32 @@ cd frontend && npm install && npm run dev
 ```
 
 For a demonstration, `scripts/start-demo.sh` starts everything in one go (also after a restart) and
-`docs/demo/DEMO-SCRIPT.md` walks through one procurement across every role.
+`docs/demo/DEMO-SCRIPT.md` walks through one procurement across every role. `scripts/start.sh` does the same with
+the secure settings (authenticator code on, presentation mode off).
+
+### Running everything in Docker
+
+Once the Fabric network exists (above), the rest of the system can run in containers, with no Node or Python on the
+host: PostgreSQL, IPFS, the AI service, Mailpit, the back end and the front end (nginx, which also passes `/api` to
+the back end). The back end joins the Fabric network's `fabric_test` Docker network and reads its certificates
+read-only.
+
+```bash
+scripts/start-docker.sh            # build if needed, then start: http://localhost:8088
+scripts/start-docker.sh --build    # rebuild the images after a code change
+scripts/start-docker.sh stop       # stop the application containers (data is kept)
+scripts/share.sh docker            # share it at a public address through a Cloudflare tunnel
+```
+
+| Address | What |
+|---|---|
+| http://localhost:8088 | The prototype (landing page, portals, public records) |
+| http://localhost:3000 | The back end directly, for the system test scripts |
+| http://127.0.0.1:8026 | Mailpit inbox for the e-mail notifications |
+
+Run the system test against it with `MAILPIT_URL=http://localhost:8026 node system-test/run.mjs`.
+The Docker version and `scripts/start.sh` use the same ports for the back end, so run one or the other;
+`start-docker.sh` stops the services `start.sh` started.
 
 ```bash
 # Phase 6 checks against the running system (need the demo accounts in backend/data/live, git-ignored)

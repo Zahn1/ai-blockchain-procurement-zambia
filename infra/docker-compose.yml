@@ -35,7 +35,68 @@ services:
       timeout: 5s
       retries: 10
 
-  # ai: added in Phase 4 (FastAPI /score and /explain)
+  # ---- The application itself (profile "app"): scripts/start-docker.sh, or
+  #      docker compose -f infra/docker-compose.yml --profile app up -d --build
+  # The Fabric peers and orderer are not here: they are the test-network containers (network/), on the fabric_test
+  # network, which the back end joins. Secrets come from backend/.env and infra/.env (both git-ignored).
+
+  ai:
+    profiles: [app]
+    build: ../ai
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  mailpit:
+    profiles: [app]
+    image: axllent/mailpit:v1.33.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8026:8025"     # inbox for the e-mail notifications (3.5.10); 8026 so it never clashes with another Mailpit
+
+  backend:
+    profiles: [app]
+    build: ../backend
+    restart: unless-stopped
+    env_file: ../backend/.env     # JWT_SECRET, APP_KEY and the seed administrator
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-procurement}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-procurement}?schema=public
+      FABRIC_PEER: peer0.zppa.example.com:7051
+      IPFS_API: http://ipfs:5001
+      AI_API_URL: http://ai:8000
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      TRUST_PROXY: loopback, uniquelocal   # nginx (and the tunnel) in front: the visitor's own address for the sign-in limits
+      TWO_FACTOR: ${TWO_FACTOR:-on}
+      DEMO_MODE: ${DEMO_MODE:-off}
+      STANDIN_KEY: ${STANDIN_KEY:-}
+    volumes:
+      - ../network/zambia/organizations:/fabric/organizations:ro
+      - ../backend/data:/app/data
+    ports:
+      - "127.0.0.1:3000:3000"     # for the system test scripts; visitors use the web container
+    depends_on:
+      postgres: { condition: service_healthy }
+      ipfs: { condition: service_healthy }
+      ai: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    networks: [default, fabric]
+
+  web:
+    profiles: [app]
+    build: ../frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8088:8080"     # the site: http://localhost:8088
+    depends_on: [backend]
+
+networks:
+  fabric:
+    name: fabric_test
+    external: true
 
 volumes:
   pgdata:

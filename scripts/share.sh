@@ -4,6 +4,7 @@
 # public https://….trycloudflare.com address, which changes every time this is run. Online only while this Mac is on,
 # awake and connected. Nothing on the router is opened.
 #   scripts/share.sh          start (the rest of the stack must already be running: scripts/start.sh)
+#   scripts/share.sh docker   share the Docker version instead (scripts/start-docker.sh), served by nginx on port 8088
 #   scripts/share.sh stop     stop the tunnel and the preview server
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,6 +28,11 @@ curl -fs -m 10 -o /dev/null -w "%{content_type}" http://localhost:3000/api/tende
 printf 'Reminder: for a public address, start the system with scripts/start.sh (authenticator code on, presentation\nmode off, TRUST_PROXY=loopback so each visitor has their own sign-in limit), not scripts/start-demo.sh.\n\n'
 
 stop >/dev/null
+TARGET=http://127.0.0.1:4173
+if [ "${1:-}" = docker ]; then
+  TARGET=http://127.0.0.1:8088
+  curl -fs -m 10 -o /dev/null "$TARGET/" || { echo "The Docker front end is not answering on port 8088. Start it first: scripts/start-docker.sh"; exit 1; }
+else
 echo "== Building the front end"
 (cd "$ROOT/frontend" && npm run build --silent) >"$LOGS/preview-build.log" 2>&1 || { echo "Build failed: see logs/preview-build.log"; exit 1; }
 
@@ -35,9 +41,11 @@ echo "== Serving it on 127.0.0.1:4173"
 for _ in $(seq 1 30); do curl -fs -m 5 -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done
 curl -fs -m 5 -o /dev/null http://127.0.0.1:4173/ || { echo "The preview server did not start: see logs/preview.log"; stop; exit 1; }
 
+fi
+
 echo "== Opening the tunnel"
 : >"$LOGS/tunnel.log"
-nohup cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:4173 >"$LOGS/tunnel.log" 2>&1 & echo $! >"$LOGS/tunnel.pid"
+nohup cloudflared tunnel --no-autoupdate --protocol http2 --url "$TARGET" >"$LOGS/tunnel.log" 2>&1 & echo $! >"$LOGS/tunnel.pid"
 url=""
 for _ in $(seq 1 45); do
   url=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOGS/tunnel.log" | head -1)
