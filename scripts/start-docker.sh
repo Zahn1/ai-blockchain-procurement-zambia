@@ -4,7 +4,9 @@
 # The same system as scripts/start.sh (authenticator code on, presentation mode off), without Node or Python on the host.
 #   scripts/start-docker.sh           build if needed and start
 #   scripts/start-docker.sh --build   rebuild the images first (after a code change)
+#   scripts/start-docker.sh --no-code for a demonstration: the password alone signs in (no authenticator code)
 #   scripts/start-docker.sh stop      stop the application containers (data is kept)
+# Flags can be combined, e.g. --build --no-code. Without --no-code the authenticator code is always asked for.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE=(docker compose -f "$ROOT/infra/docker-compose.yml" --profile app)
@@ -27,7 +29,16 @@ for port in 3000 8026 8088; do
 done
 
 printf '\n== Containers\n'
-build=(); [ "${1:-}" = --build ] && build=(--build)
+build=(); export TWO_FACTOR=on
+for arg in "$@"; do
+  case "$arg" in
+    --build) build=(--build) ;;
+    --no-code) TWO_FACTOR=off ;;
+  esac
+done
+if [ "$TWO_FACTOR" = off ]; then
+  printf '!! Demonstration setting: the password alone signs in (no authenticator code).\n!! Do not share this version through the tunnel. Restart without --no-code to switch the code back on.\n'
+fi
 "${COMPOSE[@]}" up -d ${build[@]+"${build[@]}"} 2>&1 | grep -vE '^\s*$' | tail -8
 
 printf '\n== Checking\n'
@@ -38,7 +49,8 @@ wait_for "Front end" http://localhost:8088/ || ok=1
 wait_for "Front end to back end" http://localhost:8088/api/public/summary || ok=1
 wait_for "Mailpit inbox" http://127.0.0.1:8026/ || ok=1
 if [ $ok -eq 0 ]; then
-  printf '\nReady.\n  Prototype:      http://localhost:8088\n  Public portal:  http://localhost:8088/public\n  E-mail inbox:   http://127.0.0.1:8026\n  Logs:           docker compose -f infra/docker-compose.yml --profile app logs -f backend\n  Share it:       scripts/share.sh docker\n'
+  printf '\nReady.\n  Prototype:      http://localhost:8088\n  Public portal:  http://localhost:8088/public\n  E-mail inbox:   http://127.0.0.1:8026\n  Logs:           docker compose -f infra/docker-compose.yml --profile app logs -f backend\n'
+  [ "$TWO_FACTOR" = on ] && printf '  Share it:       scripts/share.sh docker\n'
 else
   printf '\nSomething did not start. See: docker compose -f infra/docker-compose.yml --profile app logs\n'; exit 1
 fi
