@@ -47,11 +47,11 @@ export function zraStandIn({ key, store = registryStore() } = {}) {
 
 /**
  * The PACRA and ZRA stand-in registers for the small demonstration site in the front end (/stand-ins). Anyone may
- * read them (fictional records only). Adding a test company needs a signed-in administrator: the stand-ins then
- * confirm it at registration, so it must not be open to everyone. server.js mounts this only while the stand-ins
- * are in use.
+ * read them (fictional records only). A signed-in administrator can add a company in one step, in any state (to show
+ * a refusal). With selfService, anyone can also go through the real steps, which only ever give an active company
+ * with a valid clearance. server.js mounts this only while the stand-ins are in use.
  */
-export function standInRegisters({ store = registryStore(), auth } = {}) {
+export function standInRegisters({ store = registryStore(), auth, selfService = false, limit = (_req, _res, next) => next() } = {}) {
   const r = express.Router();
   const matches = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q));
   const named = (t) => ({ ...t, name: store.company(t.registrationNumber)?.name ?? null });
@@ -72,6 +72,20 @@ export function standInRegisters({ store = registryStore(), auth } = {}) {
         res.status(201).json({ company, taxpayer: named(taxpayer) });
       } catch (err) { next(err); }
     });
+  }
+  // Self-service, like the real services: anyone registers a company at PACRA, then a TPIN and a tax clearance at ZRA.
+  // Limited per address; switched off with STANDIN_SELF_SERVICE=off.
+  if (selfService) {
+    const step = (fn, audit) => [limit, express.json(), async (req, res, next) => {
+      try {
+        const out = fn(req.body ?? {});
+        if (auth) await auth.audit(null, audit, out, req.ip);
+        res.status(201).json(out);
+      } catch (err) { next(err); }
+    }];
+    r.post('/pacra/companies', ...step((b) => store.registerCompany(b), 'standin.pacra_registered'));
+    r.post('/zra/taxpayers', ...step((b) => named(store.registerTaxpayer(b)), 'standin.zra_tpin'));
+    r.post('/zra/clearances', ...step((b) => named(store.issueClearance(b)), 'standin.zra_clearance'));
   }
   // Errors answered here: this router is mounted after the app's own error handler
   r.use((err, _req, res, _next) => {

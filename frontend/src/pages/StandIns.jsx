@@ -2,8 +2,8 @@
 // taxpayer records that bidder registration is checked against. Read-only; plainer than the procurement system, and
 // clearly marked as test data so it is never mistaken for the real PACRA or ZRA.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Building, FlaskConical, Plus, Receipt, Search } from 'lucide-react';
+import { Link, NavLink, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Building, CheckCircle2, FlaskConical, Plus, Receipt, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { day } from '../lib/format.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -99,8 +99,8 @@ function AddCompany({ onAdded }) {
   const [added, setAdded] = useState(null);
   if (user?.role !== 'ADMIN') {
     return (
-      <p className="mt-4 text-sm text-slate-600">Need another company for a demonstration? <Link to="/sign-in" className="font-medium text-brand-700 hover:underline">Sign in
-        as an administrator</Link> and come back here to add a test company.</p>
+      <p className="mt-4 text-sm text-slate-600">To add a company that is deregistered or has no valid tax clearance, <Link to="/sign-in" className="font-medium text-brand-700 hover:underline">sign in
+        as an administrator</Link> and come back here.</p>
     );
   }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -142,6 +142,53 @@ function AddCompany({ onAdded }) {
   );
 }
 
+// One self-service step: a small form that posts, then shows what was issued and where to go next
+const NO_INITIAL = {};
+function StepForm({ id, title, intro, fields, submitLabel, path, toBody, initial = NO_INITIAL, onDone, renderDone, accent = 'bg-brand-700 hover:bg-brand-800' }) {
+  const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? ''])));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(null);
+  useEffect(() => {
+    const given = Object.entries(initial).filter(([, x]) => x);
+    if (given.length) setValues((v) => (given.every(([k, x]) => v[k] === x) ? v : { ...v, ...Object.fromEntries(given) }));
+  }, [initial]);
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true); setError(''); setDone(null);
+    try {
+      const out = await api(path, { body: toBody(values) });
+      setDone(out);
+      onDone?.(out);
+    } catch (err) {
+      // A 404 with no message of its own means the route is not there: self-service is switched off
+      setError(err.status === 404 && /^Request failed/.test(err.message) ? 'Self-service registration is switched off on this system.' : err.message);
+    } finally { setBusy(false); }
+  }
+  return (
+    <section aria-labelledby={`${id}-title`} className="rounded-md border border-slate-200 p-5">
+      <h2 id={`${id}-title`} className="text-lg font-semibold text-slate-900">{title}</h2>
+      <p className="mt-1 text-sm text-slate-600">{intro}</p>
+      <form onSubmit={submit} className="mt-4 space-y-4">
+        {fields.map((f) => (
+          <Field key={f.name} label={f.label} id={`${id}-${f.name}`} hint={f.hint}>
+            <Input id={`${id}-${f.name}`} required inputMode={f.numeric ? 'numeric' : undefined} minLength={f.minLength} maxLength={f.maxLength}
+              value={values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} />
+          </Field>
+        ))}
+        {error && <Message tone="error">{error}</Message>}
+        {done && <div className="flex gap-3 rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><div className="min-w-0 space-y-1">{renderDone(done)}</div></div>}
+        <button type="submit" disabled={busy}
+          className={`inline-flex min-h-9 items-center rounded-md px-4 py-2 text-sm font-medium text-white transition-colors duration-150 disabled:opacity-60 ${accent}`}>
+          {busy ? 'Please wait…' : submitLabel}</button>
+      </form>
+    </section>
+  );
+}
+
+const nextLink = 'inline-flex items-center gap-1 font-medium text-emerald-900 underline underline-offset-2';
+
 export function StandInsHome() {
   const companies = useRecords('/stand-ins/pacra/companies');
   const taxpayers = useRecords('/stand-ins/zra/taxpayers');
@@ -164,6 +211,17 @@ export function StandInsHome() {
           </Link>
         ))}
       </div>
+      <h2 className="mt-12 text-xl font-semibold text-slate-900">Register any company in three steps</h2>
+      <ol className="mt-4 grid gap-4 sm:grid-cols-3">
+        {[['1', 'Register the company', 'At the PACRA stand-in. You get a registration number.', '/stand-ins/pacra'],
+          ['2', 'Get a TPIN and tax clearance', 'At the ZRA stand-in, with that registration number.', '/stand-ins/zra'],
+          ['3', 'Register as a bidder', 'In the procurement system, with both numbers.', '/register']].map(([n, title, text, to]) => (
+          <li key={n}><Link to={to} className="block h-full rounded-md border border-slate-200 p-5 transition duration-150 hover:-translate-y-0.5 hover:border-brand-600">
+            <span className="font-mono text-sm text-slate-400">0{n}</span>
+            <span className="mt-2 block font-semibold text-slate-900">{title}</span>
+            <span className="mt-1 block text-sm text-slate-600">{text}</span></Link></li>
+        ))}
+      </ol>
       <h2 className="mt-12 text-xl font-semibold text-slate-900">Test companies</h2>
       <p className="mt-1 text-sm text-slate-600">Each record tries one case. Use these numbers on the <Link to="/register" className="font-medium text-brand-700 hover:underline">bidder registration</Link> page.</p>
       <div className="mt-4">
@@ -183,9 +241,9 @@ export function StandInsHome() {
       </div>
       {!companies.error && (
         <>
-          <h2 className="mt-12 text-xl font-semibold text-slate-900">Add a test company</h2>
-          <p className="mt-1 text-sm text-slate-600">It goes on both registers, with the next PACRA number and TPIN, and is kept after a restart.
-            Choose a deregistered company or a missing or expired tax clearance to show a refusal.</p>
+          <h2 className="mt-12 text-xl font-semibold text-slate-900">Add a company in any state (administrators)</h2>
+          <p className="mt-1 text-sm text-slate-600">One step instead of three, on both registers at once. Choose a deregistered company or a missing or
+            expired tax clearance to show a refusal at registration.</p>
           <AddCompany onAdded={reload} />
         </>
       )}
@@ -194,11 +252,21 @@ export function StandInsHome() {
 }
 
 export function PacraStandIn() {
-  const { rows, error } = useRecords('/stand-ins/pacra/companies');
+  const { rows, error, reload } = useRecords('/stand-ins/pacra/companies');
   const [q, setQ] = useState('');
   const shown = (rows ?? []).filter((c) => !q.trim() || c.registrationNumber.includes(q.trim()) || c.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <StandInShell site="pacra">
+      <div className="mb-12 max-w-xl">
+        <StepForm id="pacra-new" title="Register a company" accent="bg-teal-800 hover:bg-teal-900"
+          intro="Any name you like. The company is registered as active straight away and gets the next registration number."
+          fields={[{ name: 'name', label: 'Company name', hint: 'For example Zhani Enterprises Limited', minLength: 3, maxLength: 120 }]}
+          submitLabel="Register company" path="/stand-ins/pacra/companies" toBody={(v) => ({ name: v.name })} onDone={reload}
+          renderDone={(c) => (<>
+            <p><span className="font-semibold">{c.name}</span> is registered. Registration number <span className="font-mono font-semibold">{c.registrationNumber}</span>.</p>
+            <p><Link className={nextLink} to={`/stand-ins/zra?pacra=${c.registrationNumber}`}>Next: get a TPIN and tax clearance at ZRA<ArrowRight className="h-4 w-4" aria-hidden /></Link></p>
+          </>)} />
+      </div>
       <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Search the company register</h1>
       <p className="mt-3 max-w-2xl text-slate-600">Find a company by its registration number or name. The procurement system refuses a bidder whose
         company is missing or no longer active.</p>
@@ -229,7 +297,11 @@ export function PacraStandIn() {
 }
 
 export function ZraStandIn() {
-  const { rows, error } = useRecords('/stand-ins/zra/taxpayers');
+  const { rows, error, reload } = useRecords('/stand-ins/zra/taxpayers');
+  const [params] = useSearchParams();
+  const [issued, setIssued] = useState({ registrationNumber: params.get('pacra') ?? '', tpin: '' });
+  const pacraInitial = useMemo(() => ({ registrationNumber: issued.registrationNumber }), [issued.registrationNumber]);
+  const tpinInitial = useMemo(() => ({ tpin: issued.tpin }), [issued.tpin]);
   const [tpin, setTpin] = useState('');
   const [found, setFound] = useState(undefined); // undefined: not checked yet; null: no such TPIN
   function check(e) {
@@ -238,6 +310,22 @@ export function ZraStandIn() {
   }
   return (
     <StandInShell site="zra">
+      <div className="mb-12 grid gap-4 lg:grid-cols-2">
+        <StepForm id="zra-tpin-new" title="1. Register for a TPIN" accent="bg-sky-900 hover:bg-sky-950"
+          intro="For a company on the PACRA register. Each company gets one TPIN."
+          fields={[{ name: 'registrationNumber', label: 'PACRA registration number', numeric: true }]} initial={pacraInitial}
+          submitLabel="Register for a TPIN" path="/stand-ins/zra/taxpayers" toBody={(v) => ({ registrationNumber: v.registrationNumber.trim() })}
+          onDone={(t) => { setIssued({ registrationNumber: t.registrationNumber, tpin: t.tpin }); reload(); }}
+          renderDone={(t) => <p><span className="font-semibold">{t.name}</span> now has TPIN <span className="font-mono font-semibold">{t.tpin}</span>. Next, apply for tax clearance.</p>} />
+        <StepForm id="zra-tcc-new" title="2. Apply for tax clearance" accent="bg-sky-900 hover:bg-sky-950"
+          intro="A tax clearance certificate valid for one year, which bidders need to register."
+          fields={[{ name: 'tpin', label: 'TPIN', numeric: true }]} initial={tpinInitial}
+          submitLabel="Apply for tax clearance" path="/stand-ins/zra/clearances" toBody={(v) => ({ tpin: v.tpin.trim() })} onDone={reload}
+          renderDone={(t) => (<>
+            <p>Certificate <span className="font-mono font-semibold">{t.clearance.number}</span> for {t.name}, valid until {day(t.clearance.expiry)}.</p>
+            <p><Link className={nextLink} to={`/register?pacra=${t.registrationNumber}&tpin=${t.tpin}`}>Next: register as a bidder with these numbers<ArrowRight className="h-4 w-4" aria-hidden /></Link></p>
+          </>)} />
+      </div>
       <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Check a tax clearance certificate</h1>
       <p className="mt-3 max-w-2xl text-slate-600">Enter a TPIN to see the taxpayer and whether its tax clearance is valid. The procurement system refuses a
         bidder with no certificate, an expired one, or a TPIN that belongs to another company.</p>

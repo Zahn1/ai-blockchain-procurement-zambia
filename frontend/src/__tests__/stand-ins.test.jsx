@@ -49,12 +49,12 @@ test('the ZRA stand-in checks a TPIN and shows whether the tax clearance is vali
   at('/stand-ins/zra');
   await screen.findByRole('heading', { name: 'All test taxpayers' });
   await screen.findByRole('cell', { name: '1000000105' });
-  fireEvent.change(screen.getByLabelText('TPIN'), { target: { value: '1000000105' } });
+  fireEvent.change(screen.getByLabelText('TPIN', { selector: '#zra-tpin' }), { target: { value: '1000000105' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Check' }).closest('form'));
   const card = screen.getByText('TPIN 1000000105').closest('div.rounded-md');
   expect(within(card).getByText('Expired')).toBeInTheDocument();
   expect(within(card).getByText('TCC-2025-0105')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('TPIN'), { target: { value: '123' } });
+  fireEvent.change(screen.getByLabelText('TPIN', { selector: '#zra-tpin' }), { target: { value: '123' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Check' }).closest('form'));
   expect(screen.getByText('No taxpayer with TPIN 123.')).toBeInTheDocument();
 });
@@ -68,8 +68,8 @@ test('when the system uses the real services, the site says the registers are no
 test('a visitor who is not an administrator is told how to add a test company, but sees no form', async () => {
   serve(null, REGISTERS);
   at('/stand-ins');
-  expect(await screen.findByRole('heading', { name: 'Add a test company' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Sign in as an administrator' })).toHaveAttribute('href', '/sign-in');
+  expect(await screen.findByRole('heading', { name: 'Add a company in any state (administrators)' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'sign in as an administrator' })).toHaveAttribute('href', '/sign-in');
   expect(screen.queryByLabelText('Company name')).not.toBeInTheDocument();
 });
 
@@ -85,4 +85,44 @@ test('an administrator adds a test company and is given its PACRA number and TPI
   expect(await screen.findByText('India Paper Supplies Limited is on both registers')).toBeInTheDocument();
   expect(screen.getByText('120260000109')).toBeInTheDocument();
   expect(JSON.parse(calls.find((c) => c.path === '/stand-ins/companies').body)).toEqual({ name: 'India Paper Supplies Limited', status: 'ACTIVE', clearance: 'EXPIRED' });
+});
+
+test('register a company at the PACRA stand-in, then a TPIN and tax clearance at ZRA, then go to bidder registration with both numbers', async () => {
+  serve(null, { ...REGISTERS,
+    'POST /stand-ins/pacra/companies': [201, { registrationNumber: '120260000109', name: 'Zhani Enterprises Limited', status: 'ACTIVE', addedForDemo: true }] });
+  at('/stand-ins/pacra');
+  fireEvent.change(await screen.findByLabelText(/^Company name/), { target: { value: 'Zhani Enterprises Limited' } });
+  fireEvent.submit(screen.getByRole('button', { name: 'Register company' }).closest('form'));
+  expect(await screen.findByText('120260000109')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Next: get a TPIN/ })).toHaveAttribute('href', '/stand-ins/zra?pacra=120260000109');
+  expect(JSON.parse(calls.find((c) => c.path === '/stand-ins/pacra/companies' && c.method === 'POST').body)).toEqual({ name: 'Zhani Enterprises Limited' });
+
+  cleanup();
+  serve(null, { ...REGISTERS,
+    'POST /stand-ins/zra/taxpayers': [201, { tpin: '1000000109', registrationNumber: '120260000109', name: 'Zhani Enterprises Limited', clearance: null }],
+    'POST /stand-ins/zra/clearances': [201, { tpin: '1000000109', registrationNumber: '120260000109', name: 'Zhani Enterprises Limited',
+      clearance: { number: 'TCC-2026-0109', status: 'VALID', expiry: '2027-12-06' } }] });
+  at('/stand-ins/zra?pacra=120260000109');
+  expect(await screen.findByLabelText('PACRA registration number')).toHaveValue('120260000109');
+  fireEvent.submit(screen.getByRole('button', { name: 'Register for a TPIN' }).closest('form'));
+  expect(await screen.findByText(/now has TPIN/)).toBeInTheDocument();
+  expect(screen.getByLabelText('TPIN', { selector: '#zra-tcc-new-tpin' })).toHaveValue('1000000109');
+  fireEvent.submit(screen.getByRole('button', { name: 'Apply for tax clearance' }).closest('form'));
+  expect(await screen.findByText('TCC-2026-0109')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Next: register as a bidder/ })).toHaveAttribute('href', '/register?pacra=120260000109&tpin=1000000109');
+});
+
+test('bidder registration fills in the two numbers it is given', async () => {
+  serve(null, {});
+  at('/register?pacra=120260000109&tpin=1000000109');
+  expect(await screen.findByLabelText(/PACRA registration number/)).toHaveValue('120260000109');
+  expect(screen.getByLabelText(/TPIN/)).toHaveValue('1000000109');
+});
+
+test('a refusal from the stand-in is shown in its own words', async () => {
+  serve(null, { ...REGISTERS, 'POST /stand-ins/zra/taxpayers': [404, { error: 'PACRA has no company with that registration number. Register the company at PACRA first.' }] });
+  at('/stand-ins/zra');
+  fireEvent.change(await screen.findByLabelText('PACRA registration number'), { target: { value: '999' } });
+  fireEvent.submit(screen.getByRole('button', { name: 'Register for a TPIN' }).closest('form'));
+  expect(await screen.findByText(/Register the company at PACRA first/)).toBeInTheDocument();
 });

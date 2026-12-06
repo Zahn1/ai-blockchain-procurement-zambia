@@ -162,3 +162,77 @@ describe('test companies added for a demonstration', () => {
     expect(again.taxpayer('1000000109')).toMatchObject({ registrationNumber: '120260000109' });
   });
 });
+
+describe('self-service at the PACRA and ZRA stand-ins, like the real services', () => {
+  const NOW = new Date('2026-12-06T10:00:00Z');
+  let dir;
+  let store;
+  const appWith = (options) => {
+    const app = express();
+    app.use('/api/stand-ins', standInRegisters({ store, auth: makeAuth(), ...options }));
+    app.use('/pacra', pacraStandIn({ key: KEY, store }));
+    app.use('/zra', zraStandIn({ key: KEY, store }));
+    return app;
+  };
+  beforeEach(async () => {
+    await resetDb();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'registers-'));
+    store = registryStore({ file: path.join(dir, 'registries.json'), now: () => NOW });
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => db.$disconnect());
+
+  test('anyone registers a company, then a TPIN, then a tax clearance, and the company then passes the registration check', async () => {
+    const app = appWith({ selfService: true });
+    const company = await request(app).post('/api/stand-ins/pacra/companies').send({ name: 'Zhani Enterprises Limited' });
+    expect(company.status).toBe(201);
+    expect(company.body).toMatchObject({ registrationNumber: '120260000109', name: 'Zhani Enterprises Limited', status: 'ACTIVE' });
+    const taxpayer = await request(app).post('/api/stand-ins/zra/taxpayers').send({ registrationNumber: '120260000109' });
+    expect(taxpayer.body).toEqual({ tpin: '1000000109', registrationNumber: '120260000109', clearance: null, name: 'Zhani Enterprises Limited' });
+
+    const server = app.listen(0);
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const reg = registryClients({ pacraUrl: `${base}/pacra`, zraUrl: `${base}/zra`, headers: { [STANDIN_HEADER]: KEY } });
+    try {
+      const before = await verifySupplier(reg, '120260000109', '1000000109', NOW);
+      expect(before.problems.join(' ')).toMatch(/no tax clearance certificate/);
+      const clearance = await request(app).post('/api/stand-ins/zra/clearances').send({ tpin: '1000000109' });
+      expect(clearance.body.clearance).toEqual({ number: 'TCC-2026-0109', status: 'VALID', expiry: '2027-12-06' });
+      expect((await verifySupplier(reg, '120260000109', '1000000109', NOW)).ok).toBe(true);
+    } finally { server.close(); }
+    expect(await db.auditLog.count({ where: { action: { startsWith: 'standin.' } } })).toBe(3);
+  });
+
+  test.each([
+    ['a TPIN for a company PACRA does not have', '/api/stand-ins/zra/taxpayers', { registrationNumber: '999' }, 404, /Register the company at PACRA first/],
+    ['a TPIN for a deregistered company', '/api/stand-ins/zra/taxpayers', { registrationNumber: '120260000104' }, 400, /deregistered/],
+    ['a second TPIN for a company', '/api/stand-ins/zra/taxpayers', { registrationNumber: '120260000101' }, 409, /already has TPIN 1000000101/],
+    ['a clearance for an unknown TPIN', '/api/stand-ins/zra/clearances', { tpin: '123' }, 404, /Register for a TPIN first/],
+    ['renewing a fixed test record (Echo stays expired)', '/api/stand-ins/zra/clearances', { tpin: '1000000105' }, 409, /fixed test records/],
+    ['a company name already on the register', '/api/stand-ins/pacra/companies', { name: 'alpha computers limited' }, 409, /already on the register/],
+  ])('refuses %s', async (_case, url, body, status, message) => {
+    const res = await request(appWith({ selfService: true })).post(url).send(body);
+    expect(res.status).toBe(status);
+    expect(res.body.error).toMatch(message);
+  });
+
+  test('a second clearance while the first is still valid is refused', async () => {
+    const app = appWith({ selfService: true });
+    await request(app).post('/api/stand-ins/pacra/companies').send({ name: 'Oscar Limited' });
+    await request(app).post('/api/stand-ins/zra/taxpayers').send({ registrationNumber: '120260000109' });
+    await request(app).post('/api/stand-ins/zra/clearances').send({ tpin: '1000000109' });
+    const again = await request(app).post('/api/stand-ins/zra/clearances').send({ tpin: '1000000109' });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toMatch(/already has a valid tax clearance until 2027-12-06/);
+  });
+
+  test('the steps are limited per address, and are not there at all when self-service is switched off', async () => {
+    const { rateLimit } = await import('../src/protection.js');
+    const limited = appWith({ selfService: true, limit: rateLimit({ max: 1, minutes: 60, message: 'Too many registrations' }) });
+    expect((await request(limited).post('/api/stand-ins/pacra/companies').send({ name: 'Papa Limited' })).status).toBe(201);
+    expect((await request(limited).post('/api/stand-ins/pacra/companies').send({ name: 'Quebec Limited' })).status).toBe(429);
+    const off = appWith({ selfService: false });
+    expect((await request(off).post('/api/stand-ins/pacra/companies').send({ name: 'Romeo Limited' })).status).toBe(404);
+    expect((await request(off).get('/api/stand-ins/pacra/companies')).status).toBe(200);
+  });
+});

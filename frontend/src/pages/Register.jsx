@@ -1,6 +1,6 @@
 // Bidder registration (3.5.2): nothing is created unless PACRA confirms the company and ZRA its tax clearance.
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Button, ButtonLink, Card, Field, Input, Message, PageHeader } from '../components/ui.jsx';
@@ -9,7 +9,9 @@ import PublicShell from '../components/PublicShell.jsx';
 const MIN_PASSWORD = 10; // as the back end requires
 
 export default function Register() {
-  const [form, setForm] = useState({ pacraNumber: '', tpin: '', name: '', email: '', phone: '', password: '', confirm: '' });
+  // Coming from the ZRA stand-in, the two numbers are filled in
+  const [params] = useSearchParams();
+  const [form, setForm] = useState({ pacraNumber: params.get('pacra') ?? '', tpin: params.get('tpin') ?? '', name: '', email: '', phone: '', password: '', confirm: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);

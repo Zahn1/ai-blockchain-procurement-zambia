@@ -37,6 +37,10 @@ export const config = {
   smsUrl: process.env.SMS_API_URL ?? `http://localhost:${process.env.PORT ?? 3000}/stand-in/sms`,
   smtp: { host: process.env.SMTP_HOST ?? '127.0.0.1', port: Number(process.env.SMTP_PORT ?? 1025) },
   mailFrom: process.env.MAIL_FROM ?? 'ZPPA e-Procurement <no-reply@zppa.test>',
+  // Self-service at the PACRA and ZRA stand-ins (front end /stand-ins): anyone can register a test company, TPIN and tax
+  // clearance, as at the real services. On unless STANDIN_SELF_SERVICE=off; limited per address (STANDIN_LIMIT per hour).
+  standinSelfService: process.env.STANDIN_SELF_SERVICE !== 'off',
+  standinLimit: process.env.NODE_ENV === 'test' ? Infinity : Number(process.env.STANDIN_LIMIT ?? 30),
   // Shared secret the back end sends to its own stand-in services (audit S3). A fresh one each start unless set.
   standinKey: process.env.STANDIN_KEY || crypto.randomBytes(32).toString('hex'),
   // AI risk service (3.5.7), ai/service/app.py
