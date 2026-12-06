@@ -4,6 +4,7 @@
 // role's screens and checks its completion certificate on the public portal.
 // Needs the whole stack running, Google Chrome, and the demo accounts in backend/data/live (git-ignored).
 // Run from backend/: node system-test/demo-tour.mjs        PAUSE=10 for slower captions (seconds per screen)
+// With narration (macOS text-to-speech): VOICE=Daniel node system-test/demo-tour.mjs      (RATE=170 words a minute)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +16,9 @@ import { generate } from 'otplib';
 const API = process.env.API_URL ?? 'http://localhost:3000';
 const APP = process.env.APP_URL ?? 'http://localhost:5173';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PAUSE = Number(process.env.PAUSE ?? 7) * 1000;
+const VOICE = process.env.VOICE; // e.g. Daniel (English, UK); see `say -v '?'`
+const RATE = process.env.RATE ?? '170';
+const PAUSE = Number(process.env.PAUSE ?? (VOICE ? 2 : 7)) * 1000; // with a voice, the narration sets the pace
 const live = new URL('../data/live/', import.meta.url);
 const accounts = JSON.parse(fs.readFileSync(new URL('accounts.json', live)));
 const secretsFile = new URL('secrets.json', live);
@@ -41,7 +44,28 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: false
   args: ['--window-size=1440,920', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 const [page] = await browser.pages();
 
-async function caption(req, text) {
+// Narration: each caption is read aloud. On the scripted screens the demo waits for the voice to finish; during the live
+// procurement a line is spoken only when the voice is free, so the narration never falls behind the screen.
+let speaking = null;
+const forSpeech = (text) => text.replace(/<[^>]+>/g, '')
+  .replace(/ZPPA\/[A-Z]+\/\d{4}\/[\w-]+/g, 'the new tender')
+  .replace(/[✔✓✘✗]/g, '').replace(/[–—]/g, ',').replace(/…/g, '. ')
+  .replace(/\bZPPA\b/g, 'Z P P A').replace(/\bZRA\b/g, 'Z R A').replace(/\bPACRA\b/g, 'Packra').replace(/\bTPIN\b/g, 'T pin')
+  .replace(/\bIFMIS\b/g, 'If miss').replace(/\bOCDS\b/g, 'O C D S').replace(/\bSHAP\b/g, 'shap').replace(/\bAI\b/g, 'A I')
+  .replace(/SHA-256/g, 'S H A 256').replace(/70\/30/g, '70 30').replace(/\(\d+ ms\)/g, '');
+function speak(text, { wait = true } = {}) {
+  if (!VOICE || (!wait && speaking)) return Promise.resolve();
+  const say = (speaking ?? Promise.resolve()).then(() => new Promise((resolve) => {
+    const p = spawn('say', ['-v', VOICE, '-r', RATE, forSpeech(text)]);
+    p.on('exit', resolve);
+    p.on('error', resolve);
+  }));
+  speaking = say.then(() => { if (speaking === done) speaking = null; });
+  const done = speaking;
+  return wait ? say : Promise.resolve();
+}
+
+async function caption(req, text, { wait = true } = {}) {
   await page.evaluate((req, text) => {
     let bar = document.getElementById('demo-caption');
     if (!bar) {
@@ -54,6 +78,7 @@ async function caption(req, text) {
     bar.innerHTML = `<b style="background:#f5b301;color:#0f1f4d;padding:2px 8px;border-radius:4px;margin-right:10px">${req}</b>${text}`;
   }, req, text);
   console.log(`${req}  ${text.replace(/<[^>]+>/g, '')}`);
+  await speak(text, { wait });
 }
 
 async function open(token, route) {
@@ -167,8 +192,8 @@ await new Promise((resolve, reject) => {
       process.stdout.write(`   ${line}\n`);
       latest.line = line;
       const m = line.match(/^(PASS|FAIL)\s+(\S+)\s+(.*?)(?: — .*)?(?: \(\d+ ms\))?$/);
-      if (m) caption(m[2], `${m[1] === 'PASS' ? '✔' : '✘'} ${m[3]}`).catch(() => {});
-      else if (line.startsWith('…')) caption('LIVE', `${line.slice(2)} – bids cannot be opened before the closing time.`).catch(() => {});
+      if (m) caption(m[2], `${m[1] === 'PASS' ? '✔' : '✘'} ${m[3]}`, { wait: false }).catch(() => {});
+      else if (line.startsWith('…')) caption('LIVE', `${line.slice(2)} – bids cannot be opened before the closing time.`, { wait: false }).catch(() => {});
     }
   });
   child.stderr.on('data', (d) => process.stderr.write(d));
