@@ -38,7 +38,7 @@ export default function Register() {
               <p className="text-sm text-slate-700">PACRA confirmed the company and ZRA its tax clearance. In the permanent record your company bids
                 under the code <span className="font-mono font-medium">{done.supplierRef}</span>, never its name.</p>
               <p className="text-sm text-slate-700">Sign in with {done.email}. At your first sign-in you will set up an authenticator app such as Google or Microsoft Authenticator.</p>
-              <ButtonLink to="/">Sign in</ButtonLink>
+              <ButtonLink to="/sign-in">Sign in</ButtonLink>
             </div>
           </Card>
         ) : (

@@ -112,6 +112,43 @@ await page.evaluate(() => document.querySelector('[role=alert], .text-red-700, .
 await caption('3.5.2', 'Refused after checking the PACRA and ZRA stand-ins: <b>the tax clearance has expired</b>. No account is created.');
 await sleep(PAUSE);
 
+// The other side: a new company goes through the PACRA and ZRA stand-ins itself, then registers as a bidder
+const company = `Demo ${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')} Supplies Limited`;
+const clickText = (tag, text) => page.click(`${tag}::-p-text(${text})`);
+await open(null, '/stand-ins/pacra');
+await caption('3.5.2', 'A new supplier starts at the <b>PACRA stand-in</b> and registers its company…');
+await typeInto('#pacra-new-name', company);
+await sleep(1500);
+await clickText('button', 'Register company');
+await page.waitForFunction(() => /is registered\. Registration number/.test(document.body.innerText), { timeout: 15000 });
+await caption('3.5.2', 'PACRA gives it a <b>registration number</b>. Next, ZRA…');
+await sleep(PAUSE);
+await clickText('a', 'Next: get a TPIN');
+await page.waitForSelector('#zra-tpin-new-registrationNumber');
+await sleep(1000);
+await caption('3.5.2', 'At the <b>ZRA stand-in</b>: register for a TPIN with that registration number…');
+await sleep(2000);
+await clickText('button', 'Register for a TPIN');
+await page.waitForFunction(() => /now has TPIN/.test(document.body.innerText), { timeout: 15000 });
+await caption('3.5.2', '…then <b>apply for tax clearance</b>, valid for a year.');
+await sleep(2500);
+await clickText('button', 'Apply for tax clearance');
+await page.waitForFunction(() => /valid until/.test(document.body.innerText), { timeout: 15000 });
+await sleep(PAUSE / 2);
+await clickText('a', 'Next: register as a bidder');
+await page.waitForSelector('#r-pacra');
+await caption('3.5.2', 'Bidder registration, with <b>both numbers filled in</b> from ZRA…');
+await typeInto('#r-name', 'Demo Supplier');
+await typeInto('#r-email', `demo.${Date.now()}@supplier.test`);
+const demoPassword = `Demo-${Math.random().toString(36).slice(2)}-pw`;
+await typeInto('#r-password', demoPassword);
+await typeInto('#r-confirm', demoPassword);
+await page.click('#r-accept');
+await page.$eval('#r-pacra', (el) => el.form.requestSubmit());
+await page.waitForFunction(() => / is registered/.test(document.querySelector('h1')?.innerText ?? ''), { timeout: 20000 });
+await caption('3.5.2', 'Accepted: PACRA confirmed the company and ZRA its tax clearance. On the ledger it bids under a <b>code, never its name</b>.');
+await sleep(PAUSE);
+
 // ---- Part 2: a fresh procurement through the ledger --------------------------------------------------------------
 const officer = await signIn('officer@moh.test');
 await open(officer, '/');
