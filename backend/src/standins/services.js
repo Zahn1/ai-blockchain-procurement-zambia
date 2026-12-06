@@ -73,6 +73,16 @@ export function standInRegisters({ store = registryStore(), auth, selfService = 
       } catch (err) { next(err); }
     });
   }
+  // Administrators remove a company added for a demonstration (the guided demo cleans up after itself this way)
+  if (auth) {
+    r.delete('/companies/:registrationNumber', auth.requireAuth, auth.requireRole('ADMIN'), async (req, res, next) => {
+      try {
+        const { company } = store.remove(req.params.registrationNumber);
+        await auth.audit(req.user.id, 'standin.company_removed', { registrationNumber: company.registrationNumber }, req.ip);
+        res.status(204).end();
+      } catch (err) { next(err); }
+    });
+  }
   // Self-service, like the real services: anyone registers a company at PACRA, then a TPIN and a tax clearance at ZRA.
   // Limited per address; switched off with STANDIN_SELF_SERVICE=off.
   if (selfService) {

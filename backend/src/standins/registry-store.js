@@ -61,6 +61,15 @@ export function registryStore({ file, now = () => new Date() } = {}) {
       return { company, taxpayer };
     },
 
+    /** Removes a company added for a demonstration (never one of the fixed test records). Returns the removed entry. */
+    remove(registrationNumber) {
+      const i = added.findIndex((a) => a.company.registrationNumber === String(registrationNumber ?? ''));
+      if (i === -1) throw new RegistryError(404, 'Only a company added for a demonstration can be removed.');
+      const [entry] = added.splice(i, 1);
+      save();
+      return entry;
+    },
+
     /** PACRA step: registers a company (active, no TPIN yet). */
     registerCompany({ name } = {}) {
       const today = now();

@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { generate } from 'otplib';
@@ -121,6 +121,7 @@ await typeInto('#pacra-new-name', company);
 await sleep(1500);
 await clickText('button', 'Register company');
 await page.waitForFunction(() => /is registered\. Registration number/.test(document.body.innerText), { timeout: 15000 });
+const demoPacra = await page.evaluate(() => document.body.innerText.match(/Registration number (\d{12})/)?.[1]);
 await caption('3.5.2', 'PACRA gives it a <b>registration number</b>. Next, ZRA…');
 await sleep(PAUSE);
 await clickText('a', 'Next: get a TPIN');
@@ -139,7 +140,8 @@ await clickText('a', 'Next: register as a bidder');
 await page.waitForSelector('#r-pacra');
 await caption('3.5.2', 'Bidder registration, with <b>both numbers filled in</b> from ZRA…');
 await typeInto('#r-name', 'Demo Supplier');
-await typeInto('#r-email', `demo.${Date.now()}@supplier.test`);
+const demoEmail = `demo.${Date.now()}@supplier.test`;
+await typeInto('#r-email', demoEmail);
 const demoPassword = `Demo-${Math.random().toString(36).slice(2)}-pw`;
 await typeInto('#r-password', demoPassword);
 await typeInto('#r-confirm', demoPassword);
@@ -224,6 +226,20 @@ fs.rmSync(dir, { recursive: true, force: true });
 await show(tok.regulator, '/reports', '3.5.10', '<b>Reports</b> in PDF and spreadsheet formats, built at that moment from the ledger and the database.');
 await show(tok.admin, '/admin/users', '3.5.1', 'The administrator manages <b>users and roles</b>; each role sees only its own pages.');
 await show(tok.admin, '/admin/audit', '3.5.1', 'The <b>audit log</b>: every log-in, refusal and action, including this demo.');
+// Clean up: the demo company comes off the PACRA and ZRA stand-ins, and its bidder account and company record leave the
+// database. Its audit log entries stay (no longer linked to an account), so the record of what happened is kept.
+try {
+  if (demoPacra) {
+    const r = await fetch(`${API}/api/stand-ins/companies/${demoPacra}`, { method: 'DELETE', headers: { authorization: `Bearer ${tok.admin}` } });
+    if (r.status !== 204) throw new Error(`stand-ins answered ${r.status}`);
+    execFileSync('docker', ['exec', 'procurement-postgres-1', 'psql', '-U', 'procurement', '-d', 'procurement', '-v', 'ON_ERROR_STOP=1', '-q', '-c',
+      `begin; update "AuditLog" set "userId" = null where "userId" in (select id from "User" where email = '${demoEmail}'); `
+      + `delete from "User" where email = '${demoEmail}'; delete from "Supplier" where "pacraNumber" = '${demoPacra}'; commit;`]);
+    console.log(`Cleaned up the demo company ${demoPacra} and its account.`);
+  }
+} catch (err) {
+  console.warn(`Could not clean up the demo company ${demoPacra}: ${err.message}`);
+}
 await open(null, '/');
 await caption('DONE', 'All ten functional requirements shown on the running system. This window closes in 30 seconds.');
 await sleep(30000);

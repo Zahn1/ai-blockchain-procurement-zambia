@@ -236,3 +236,35 @@ describe('self-service at the PACRA and ZRA stand-ins, like the real services', 
     expect((await request(off).get('/api/stand-ins/pacra/companies')).status).toBe(200);
   });
 });
+
+describe('removing a company added for a demonstration', () => {
+  let dir;
+  let store;
+  let app;
+  beforeEach(async () => {
+    await resetDb();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'registers-'));
+    store = registryStore({ file: path.join(dir, 'registries.json') });
+    app = express();
+    app.use('/api/stand-ins', standInRegisters({ store, auth: makeAuth(), selfService: true }));
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => db.$disconnect());
+
+  test('an administrator removes it from both registers; it stays removed after a restart', async () => {
+    await request(app).post('/api/stand-ins/pacra/companies').send({ name: 'Demo Removal Limited' });
+    const admin = await signedIn('ADMIN');
+    expect((await request(app).delete('/api/stand-ins/companies/120260000109').set('Authorization', admin.header)).status).toBe(204);
+    expect(store.company('120260000109')).toBeNull();
+    expect(registryStore({ file: path.join(dir, 'registries.json') }).company('120260000109')).toBeNull();
+    expect(await db.auditLog.count({ where: { action: 'standin.company_removed' } })).toBe(1);
+  });
+
+  test('the fixed test records cannot be removed, and only an administrator may remove anything', async () => {
+    const admin = await signedIn('ADMIN');
+    expect((await request(app).delete('/api/stand-ins/companies/120260000101').set('Authorization', admin.header)).status).toBe(404);
+    const bidder = await signedIn('SUPPLIER');
+    expect((await request(app).delete('/api/stand-ins/companies/120260000101').set('Authorization', bidder.header)).status).toBe(403);
+    expect(store.company('120260000101')).not.toBeNull();
+  });
+});
