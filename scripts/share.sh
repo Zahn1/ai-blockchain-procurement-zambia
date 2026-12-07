@@ -5,6 +5,11 @@
 # awake and connected. Nothing on the router is opened.
 #   scripts/share.sh          start (the rest of the stack must already be running: scripts/start.sh)
 #   scripts/share.sh docker   share the Docker version instead (scripts/start-docker.sh), served by nginx on port 8088
+#   scripts/share.sh domain   share the Docker version on your own domain, through a named Cloudflare tunnel. Set up
+#                             once: cloudflared tunnel login; cloudflared tunnel create procurement;
+#                             cloudflared tunnel route dns procurement <domain>. The address never changes, and live
+#                             updates are instant (a quick tunnel does not pass them on). SHARE_TUNNEL and SHARE_HOST
+#                             override the tunnel name (procurement) and address (procure-zm.com.de).
 #   scripts/share.sh stop     stop the tunnel and the preview server
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,7 +34,8 @@ printf 'Reminder: for a public address, start the system with scripts/start.sh (
 
 stop >/dev/null
 TARGET=http://127.0.0.1:4173
-if [ "${1:-}" = docker ]; then
+MODE="${1:-}"
+if [ "$MODE" = docker ] || [ "$MODE" = domain ]; then
   TARGET=http://127.0.0.1:8088
   curl -fs -m 10 -o /dev/null "$TARGET/" || { echo "The Docker front end is not answering on port 8088. Start it first: scripts/start-docker.sh"; exit 1; }
 else
@@ -45,6 +51,18 @@ fi
 
 echo "== Opening the tunnel"
 : >"$LOGS/tunnel.log"
+if [ "$MODE" = domain ]; then
+  tunnel="${SHARE_TUNNEL:-procurement}"
+  url="https://${SHARE_HOST:-procure-zm.com.de}"
+  cloudflared tunnel info "$tunnel" >/dev/null 2>&1 || { echo "No Cloudflare tunnel called $tunnel. Set it up first (see the top of this script)."; exit 1; }
+  nohup cloudflared tunnel --no-autoupdate --protocol http2 run --url "$TARGET" "$tunnel" >"$LOGS/tunnel.log" 2>&1 & echo $! >"$LOGS/tunnel.pid"
+  for _ in $(seq 1 45); do grep -q "Registered tunnel connection" "$LOGS/tunnel.log" && break; sleep 1; done
+  grep -q "Registered tunnel connection" "$LOGS/tunnel.log" || { echo "The tunnel did not connect within 45 seconds: see logs/tunnel.log"; stop; exit 1; }
+  for _ in $(seq 1 15); do curl -fs -m 10 -o /dev/null "$url/api/tenders" && break; sleep 2; done
+  curl -fs -m 10 -o /dev/null "$url/api/tenders" || echo "Connected, but $url does not answer from this Mac yet. A new domain can take up to an hour to be found everywhere."
+  printf '\nOnline.\n  Prototype:      %s\n  Public portal:  %s/public\nStop with: scripts/share.sh stop\n' "$url" "$url"
+  exit 0
+fi
 nohup cloudflared tunnel --no-autoupdate --protocol http2 --url "$TARGET" >"$LOGS/tunnel.log" 2>&1 & echo $! >"$LOGS/tunnel.pid"
 url=""
 for _ in $(seq 1 45); do
