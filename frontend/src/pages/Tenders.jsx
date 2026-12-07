@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { tenderStage, when } from '../lib/format.js';
 import { Badge, ButtonLink, Card, Input, Message, PageHeader, Select, Spinner, Table, Pagination, usePages } from '../components/ui.jsx';
 
@@ -14,6 +15,7 @@ export default function Tenders() {
   const [q, setQ] = useState('');
   const [show, setShow] = useState('all');
   useEffect(() => { api('/tenders').then(setTenders).catch((e) => setError(e.message)); }, []);
+  useLive(() => api('/tenders').then(setTenders).catch(() => {}));
 
   const rows = (tenders ?? []).filter((t) => {
     const text = `${t.reference} ${t.title}`.toLowerCase();

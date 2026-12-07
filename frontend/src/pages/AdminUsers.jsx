@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ROLE_NAMES } from '../lib/format.js';
 import { Badge, Button, Card, Field, Input, Message, PageHeader, Select, Spinner, Table, useConfirm, Pagination, usePages } from '../components/ui.jsx';
@@ -94,6 +95,7 @@ export default function AdminUsers() {
   const [confirm, dialog] = useConfirm();
   const load = useCallback(() => api('/admin/users').then(setUsers).catch((e) => setNotice(['error', e.message])), []);
   useEffect(() => { load(); api('/admin/entities').then(setEntities).catch(() => {}); }, [load]);
+  useLive(() => api('/admin/users').then(setUsers).catch(() => {}));
 
   async function change(u, body, done) {
     setNotice(null);

@@ -65,6 +65,6 @@ const server = app.listen(config.port, () => {
   }
 });
 
-const stop = async () => { server.close(); await notifier.flush(); ledger.close(); db.$disconnect(); };
+const stop = async () => { app.locals.live.close(); server.close(); await notifier.flush(); ledger.close(); db.$disconnect(); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

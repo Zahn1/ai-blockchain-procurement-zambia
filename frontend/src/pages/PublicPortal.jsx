@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, FileCheck2, Search } from 'lucide-react';
 import { api, download } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { day, kwacha, when } from '../lib/format.js';
 import { Badge, Button, Card, Field, Input, Message, PageHeader, Spinner, Table, fileInputClass, TechnicalDetails, fileTypes } from '../components/ui.jsx';
 
@@ -16,6 +17,7 @@ function Records({ verify }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { setData(null); api(`/public/search?q=${encodeURIComponent(q)}`).then(setData).catch((e) => setError(e.message)); }, [q]);
+  useLive(() => api(`/public/search?q=${encodeURIComponent(q)}`).then(setData).catch(() => {}));
 
   return (
     <div className="space-y-6">

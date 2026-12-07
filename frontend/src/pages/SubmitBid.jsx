@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, Lock } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { when } from '../lib/format.js';
 import { BackLink, Button, Card, Details, Field, Hash, Message, PageHeader, Select, Spinner, fileInputClass, TechnicalDetails, fileTypes, FILE_RULE } from '../components/ui.jsx';
@@ -62,6 +63,7 @@ export default function SubmitBid() {
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(null);
   useEffect(() => { api('/tenders').then((all) => setTenders(all.filter((t) => new Date(t.closingTime) > new Date()))).catch((e) => setError(e.message)); }, []);
+  useLive(() => api('/tenders').then((all) => setTenders(all.filter((t) => new Date(t.closingTime) > new Date()))).catch(() => {}));
 
   async function submit(e) {
     e.preventDefault();

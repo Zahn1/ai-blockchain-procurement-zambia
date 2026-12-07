@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ALERT_STATUS, day, kwacha, when } from '../lib/format.js';
 import { BackLink, Badge, Button, Card, Details, Field, Figures, Hash, Input, Message, PageHeader, Score, Select, Spinner, Table, fileInputClass, TechnicalDetails, useConfirm, fileTypes, FILE_RULE } from '../components/ui.jsx';
@@ -162,6 +163,7 @@ export default function ContractDetail() {
   const [confirm, dialog] = useConfirm();
   const load = useCallback(() => api(`/contracts/detail?awardId=${encodeURIComponent(id)}`).then(setC).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
+  useLive(() => api(`/contracts/detail?awardId=${encodeURIComponent(id)}`).then(setC).catch(() => {}));
 
   if (error && !c) return <><BackLink to="/contracts">Contracts</BackLink><Message tone="error">{error}</Message></>;
   if (!c) return <Spinner />;

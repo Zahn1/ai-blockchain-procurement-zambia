@@ -2,6 +2,7 @@
 // Filtered and paged on the server (audit C6, U5), so the whole log can be searched, not only the latest entries.
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { when } from '../lib/format.js';
 import { Button, Card, Field, Input, Message, PageHeader, Pagination, PAGE_SIZE, Select, Spinner, Table } from '../components/ui.jsx';
 
@@ -25,13 +26,15 @@ export default function AuditLog() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const set = (k) => (e) => setFilters({ ...filters, [k]: e.target.value });
+  const [tick, setTick] = useState(0);
+  useLive(() => setTick((t) => t + 1));
 
   useEffect(() => {
     const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE),
       ...Object.fromEntries(Object.entries(applied).filter(([, v]) => v)) });
     setError('');
     api(`/admin/audit?${query}`).then(setData).catch((e) => setError(e.message));
-  }, [applied, page]);
+  }, [applied, page, tick]);
 
   const search = (e) => { e.preventDefault(); setPage(1); setApplied(filters); };
   const clear = () => { setFilters(EMPTY); setPage(1); setApplied(EMPTY); };

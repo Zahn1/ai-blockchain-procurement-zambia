@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { when } from '../lib/format.js';
 import { Badge, Card, Message, PageHeader, Spinner, Table, Pagination, usePages } from '../components/ui.jsx';
@@ -23,6 +24,7 @@ export default function Evaluation() {
   const [tenders, setTenders] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { api('/evaluation/tenders').then(setTenders).catch((e) => setError(e.message)); }, []);
+  useLive(() => api('/evaluation/tenders').then(setTenders).catch(() => {}));
   const member = user.role === 'COMMITTEE';
 
   const [shownTenders, pagerTenders] = usePages(tenders);

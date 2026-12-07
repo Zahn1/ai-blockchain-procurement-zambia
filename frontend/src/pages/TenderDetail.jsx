@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, Send } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { kwacha, tenderStage, when } from '../lib/format.js';
 import { BackLink, Badge, Button, ButtonLink, Card, Details, Field, Hash, Message, PageHeader, Spinner, Table, fileInputClass, TechnicalDetails, fileTypes } from '../components/ui.jsx';
@@ -48,6 +49,7 @@ export default function TenderDetail() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { api(`/tender?id=${encodeURIComponent(id ?? '')}`).then(setData).catch((e) => setError(e.message)); }, [id]);
+  useLive(() => api(`/tender?id=${encodeURIComponent(id ?? '')}`).then(setData).catch(() => {}));
 
   const back = user.role === 'SUPPLIER' ? <BackLink to="/bids">My bids</BackLink> : <BackLink to="/tenders">Tenders</BackLink>;
   if (error) return <>{back}<Message tone="error" title="Tender not found">{error}</Message></>;

@@ -2,7 +2,12 @@
 const TOKEN = 'procurement.token';
 
 export const getToken = () => sessionStorage.getItem(TOKEN);
-export const setToken = (t) => (t ? sessionStorage.setItem(TOKEN, t) : sessionStorage.removeItem(TOKEN));
+/** Fired on window when the session starts or ends, so live updates (live.js) switch stream. */
+export const TOKEN_CHANGED = 'procurement:token';
+export const setToken = (t) => {
+  if (t) sessionStorage.setItem(TOKEN, t); else sessionStorage.removeItem(TOKEN);
+  window.dispatchEvent(new Event(TOKEN_CHANGED));
+};
 
 /** An error from the API, with the server's message (and whether the ledger refused it). */
 export class ApiError extends Error {

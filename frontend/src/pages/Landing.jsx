@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Building2, CheckCircle2, ClipboardCheck, FileCheck2, Lock, Scale, Search, ShieldCheck, Store, Users } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { kwacha } from '../lib/format.js';
 import { ButtonLink } from '../components/ui.jsx';
 import PublicShell from '../components/PublicShell.jsx';
@@ -13,6 +14,7 @@ const WRAP = 'mx-auto max-w-6xl px-4 sm:px-6';
 function useSummary() {
   const [summary, setSummary] = useState(null);
   useEffect(() => { api('/public/summary').then(setSummary).catch(() => setSummary(null)); }, []);
+  useLive(() => api('/public/summary').then(setSummary).catch(() => {}));
   return summary;
 }
 

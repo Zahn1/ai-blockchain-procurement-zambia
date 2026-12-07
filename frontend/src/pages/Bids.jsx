@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { when } from '../lib/format.js';
 import { Badge, ButtonLink, Card, Hash, Message, PageHeader, Spinner, Table, Pagination, usePages } from '../components/ui.jsx';
@@ -18,6 +19,10 @@ export default function Bids() {
     api('/bids/mine').then(setBids).catch((e) => setError(e.message));
     api('/tenders').then(setTenders).catch((e) => setError(e.message));
   }, []);
+  useLive(() => {
+    api('/bids/mine').then(setBids).catch(() => {});
+    api('/tenders').then(setTenders).catch(() => {});
+  });
 
   const open = (tenders ?? []).filter((t) => new Date(t.closingTime) > new Date());
   const bidOn = new Set((bids ?? []).map((b) => b.tenderRef));

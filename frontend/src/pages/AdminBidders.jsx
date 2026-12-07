@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { day } from '../lib/format.js';
 import { Badge, Button, Card, Field, Input, Message, PageHeader, Spinner, Table, Pagination, usePages } from '../components/ui.jsx';
 
@@ -11,6 +12,7 @@ function Bidders() {
   const [notice, setNotice] = useState(null);
   const load = useCallback(() => api('/admin/suppliers').then(setRows).catch((e) => setNotice(['error', e.message])), []);
   useEffect(() => { load(); }, [load]);
+  useLive(() => api('/admin/suppliers').then(setRows).catch(() => {}));
 
   async function reverify(s) {
     setBusy(s.pacraNumber);
@@ -54,6 +56,7 @@ function Entities() {
   const [notice, setNotice] = useState(null);
   const load = useCallback(() => api('/admin/entities').then(setRows).catch((e) => setNotice(['error', e.message])), []);
   useEffect(() => { load(); }, [load]);
+  useLive(() => api('/admin/entities').then(setRows).catch(() => {}));
 
   async function run(fn, done) {
     setNotice(null);

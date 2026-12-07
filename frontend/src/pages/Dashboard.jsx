@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { ROLE_NAMES, day, kwacha, kwachaShort, when, plainReason } from '../lib/format.js';
 import { contractLink, contractStage } from './Contracts.jsx';
@@ -69,6 +70,7 @@ const NEXT = {
 function OpenTenders() {
   const [tenders, setTenders] = useState(null);
   useEffect(() => { api('/tenders').then(setTenders).catch(() => setTenders([])); }, []);
+  useLive(() => api('/tenders').then(setTenders).catch(() => {}));
   if (!tenders) return <Spinner />;
   const open = tenders.filter((t) => new Date(t.closingTime) > new Date());
   return (
@@ -83,6 +85,7 @@ function OpenTenders() {
 function RecentTenders() {
   const [tenders, setTenders] = useState(null);
   useEffect(() => { api('/tenders').then(setTenders).catch(() => setTenders([])); }, []);
+  useLive(() => api('/tenders').then(setTenders).catch(() => {}));
   if (!tenders) return <Spinner />;
   const now = new Date();
   return (
@@ -98,6 +101,7 @@ function RecentTenders() {
 function TopAlerts() {
   const [alerts, setAlerts] = useState(null);
   useEffect(() => { api('/oversight/alerts').then(setAlerts).catch(() => setAlerts([])); }, []);
+  useLive(() => api('/oversight/alerts').then(setAlerts).catch(() => {}));
   if (!alerts) return <Spinner />;
   return (
     <Table rows={alerts.filter((a) => a.status === 'OPEN').slice(0, 6)} rowKey={(a) => a.id} empty="No unreviewed alerts." columns={[
@@ -112,6 +116,7 @@ function TopAlerts() {
 function MyBids() {
   const [bids, setBids] = useState(null);
   useEffect(() => { api('/bids/mine').then(setBids).catch(() => setBids([])); }, []);
+  useLive(() => api('/bids/mine').then(setBids).catch(() => {}));
   if (!bids) return <Spinner />;
   const tone = { Won: 'success', Open: 'info', 'Under evaluation': 'default', 'Not successful': 'default' };
   return (
@@ -126,6 +131,7 @@ function MyBids() {
 function AuditTrail() {
   const [rows, setRows] = useState(null);
   useEffect(() => { api('/admin/audit').then(setRows).catch(() => setRows([])); }, []);
+  useLive(() => api('/admin/audit').then(setRows).catch(() => {}));
   if (!rows) return <Spinner />;
   return (
     <Table rows={rows.slice(0, 8)} empty="No activity yet." columns={[
@@ -139,6 +145,7 @@ function AuditTrail() {
 function MyContracts() {
   const [rows, setRows] = useState(null);
   useEffect(() => { api('/contracts').then(setRows).catch(() => setRows([])); }, []);
+  useLive(() => api('/contracts').then(setRows).catch(() => {}));
   if (!rows) return <Spinner />;
   return (
     <Table rows={rows.slice(0, 8)} rowKey={(c) => c.awardId} empty="You have not been assigned a contract yet." columns={[
@@ -164,6 +171,7 @@ export default function Dashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { api('/dashboard').then(setData).catch((e) => setError(e.message)); }, []);
+  useLive(() => api('/dashboard').then(setData).catch(() => {}));
   const [title, Panel, more] = PANELS[user.role];
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lusaka' });
   return (

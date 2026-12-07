@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Building, CheckCircle2, FlaskConical, Plus, Receipt, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { day } from '../lib/format.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Badge, Button, Field, Input, Message, Spinner } from '../components/ui.jsx';
@@ -20,6 +21,7 @@ function useRecords(path) {
   const load = useCallback(() => api(path).then((rows) => setState({ rows, error: '' }))
     .catch(() => setState({ rows: [], error: 'The stand-in registers are not available. They are only shown while the system uses its own stand-ins.' })), [path]);
   useEffect(() => { load(); }, [load]);
+  useLive(() => api(path).then((rows) => setState({ rows, error: '' })).catch(() => {}));
   return { ...state, reload: load };
 }
 

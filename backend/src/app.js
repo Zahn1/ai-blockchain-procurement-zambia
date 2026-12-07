@@ -21,6 +21,7 @@ import { securityHeaders, rateLimit, PROTOTYPE_CSP } from './protection.js';
 import { upload, requestError } from './uploads.js';
 import { createReconciler } from './reconcile.js';
 import { wrap, paging, pageOf } from './http.js';
+import { createLive } from './live.js';
 
 
 const ID = /^[A-Za-z0-9._/-]{3,64}$/;
@@ -30,12 +31,14 @@ const noRisk = { assess: async () => null, disabled: true }; // no AI service co
 
 export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, registries, ifmis, notifier = silent, risk = noRisk,
   committeeIdentities = defaultCommittee, inspectorIdentities = defaultInspectors, regulatorIdentities = defaultRegulators,
-  shamirOpening = config.shamirOpening, demoMode = config.demoMode, limits = config.limits, trustProxy = config.trustProxy }) {
+  shamirOpening = config.shamirOpening, demoMode = config.demoMode, limits = config.limits, trustProxy = config.trustProxy, live = createLive() }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy); // audit S6: the real client address for the per-address limits
   app.use(securityHeaders);
   app.use(express.json({ limit: '100kb' }));
+  app.locals.live = live;
+  app.use(live.announce); // after each successful change, open pages are told to reload (live.js)
   app.use(['/api/auth/login', '/api/auth/setup', '/api/auth/code', '/api/auth/password'], rateLimit({ max: limits.signIn, minutes: 15,
     message: 'Too many sign-in attempts from this connection. Wait 15 minutes and try again.' }));
   app.use('/api/register', rateLimit({ max: limits.register, minutes: 60,
@@ -50,6 +53,10 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
   const officer = [auth.requireAuth, auth.requireRole('OFFICER')];
   const bidder = [auth.requireAuth, auth.requireRole('SUPPLIER')];
   const reconciler = createReconciler({ db, ledger, keys, officerIdentity: actors.officer });
+
+  // Live updates (live.js): signed in, or the public portal's stream
+  app.get('/api/live', auth.requireAuth, live.signedIn);
+  app.get('/api/public/live', live.anonymous);
 
   app.use('/api', authRoutes({ db, auth, committeeIdentities, inspectorIdentities, regulatorIdentities }));
   app.use('/api', supplierRoutes({ db, auth, registries }));

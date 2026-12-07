@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { day, when } from '../lib/format.js';
 import { Badge, Button, Card, Hash, Input, Message, PageHeader, Spinner } from '../components/ui.jsx';
 
@@ -32,6 +33,7 @@ export default function ProcurementHistory() {
     setError('');
     if (ref) api(`/oversight/history?reference=${encodeURIComponent(ref)}`).then(setData).catch((e) => setError(e.message));
   }, [ref]);
+  useLive(() => { if (ref) api(`/oversight/history?reference=${encodeURIComponent(ref)}`).then(setData).catch(() => {}); });
 
   const days = [];
   for (const e of data?.events ?? []) {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Download, LockOpen, PenLine } from 'lucide-react';
 import { api, download } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { kwacha, when } from '../lib/format.js';
 import { BackLink, Badge, Button, Card, Details, Field, Hash, Input, Message, PageHeader, Select, Spinner, Steps, Table, Textarea, TechnicalDetails, useConfirm } from '../components/ui.jsx';
@@ -341,6 +342,7 @@ export default function EvaluationTender() {
   const [error, setError] = useState('');
   const load = useCallback(() => api(`/evaluation?reference=${encodeURIComponent(ref)}`).then(setEv).catch((e) => setError(e.message)), [ref]);
   useEffect(() => { load(); }, [load]);
+  useLive(() => api(`/evaluation?reference=${encodeURIComponent(ref)}`).then(setEv).catch(() => {}));
 
   if (error && !ev) return <><BackLink to="/evaluation">Evaluation</BackLink><Message tone="error">{error}</Message></>;
   if (!ev) return <Spinner />;

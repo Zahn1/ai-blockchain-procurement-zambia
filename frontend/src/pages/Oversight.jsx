@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { History } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { ALERT_STATUS as STATUS, plainReason, when } from '../lib/format.js';
 import { Badge, Button, Card, Field, Hash, Message, PageHeader, Score, Spinner, Textarea, useConfirm } from '../components/ui.jsx';
 
@@ -147,6 +148,7 @@ export default function Oversight() {
   const [selected, setSelected] = useState(null);
   const load = useCallback(() => api('/oversight/alerts').then(setAlerts).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
+  useLive(() => api('/oversight/alerts').then(setAlerts).catch(() => {}));
 
   const filter = TABS.find(([k]) => k === tab)[2];
   const shown = (alerts ?? []).filter(filter);

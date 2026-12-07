@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { useLive } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { day, kwacha } from '../lib/format.js';
 import { Badge, Button, Card, Input, Message, PageHeader, Pagination, Spinner, Table, useConfirm, usePages } from '../components/ui.jsx';
@@ -25,6 +26,7 @@ function Awardable() {
   const [error, setError] = useState('');
   const [confirm, dialog] = useConfirm();
   useEffect(() => { api('/contracts/awardable').then(setRows).catch(() => setRows([])); }, []);
+  useLive(() => api('/contracts/awardable').then(setRows).catch(() => {}));
 
   async function award(reference, bidId) {
     if (!(await confirm({ title: `Award ${reference} to bid ${bidId}?`, confirmLabel: 'Award the contract',
@@ -61,6 +63,7 @@ export default function Contracts() {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => { api('/contracts').then(setContracts).catch((e) => setError(e.message)); }, []);
+  useLive(() => api('/contracts').then(setContracts).catch(() => {}));
   const officer = user.role === 'OFFICER';
   const matching = (contracts ?? []).filter((c) => `${c.awardId} ${c.tenderRef} ${c.title ?? ''} ${c.supplierRef}`.toLowerCase().includes(q.trim().toLowerCase()));
   const [shown, pager] = usePages(matching);
