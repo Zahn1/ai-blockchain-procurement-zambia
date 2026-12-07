@@ -22,6 +22,11 @@ export function dbStore(db) {
       const [items, total] = await Promise.all([db.tender.findMany({ orderBy: { createdAt: 'desc' }, skip, take }), db.tender.count()]);
       return { items: items.map(tenderView), total };
     },
+    /** Every reference starting with this prefix and ending with this suffix (for numbering new tenders). */
+    async tenderReferences(prefix, suffix) {
+      const rows = await db.tender.findMany({ where: { reference: { startsWith: prefix, endsWith: suffix } }, select: { reference: true } });
+      return rows.map((r) => r.reference);
+    },
     async getTender(reference) {
       const t = await db.tender.findUnique({ where: { reference } });
       return t ? tenderView(t) : null;

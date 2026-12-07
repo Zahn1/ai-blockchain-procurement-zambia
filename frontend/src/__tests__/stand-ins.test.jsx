@@ -1,6 +1,6 @@
 // The demonstration site for the PACRA and ZRA stand-ins.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { at, calls, serve } from './helpers.jsx';
 
 const COMPANIES = [
@@ -106,7 +106,8 @@ test('register a company at the PACRA stand-in, then a TPIN and tax clearance at
   expect(await screen.findByLabelText('PACRA registration number')).toHaveValue('120260000109');
   fireEvent.submit(screen.getByRole('button', { name: 'Register for a TPIN' }).closest('form'));
   expect(await screen.findByText(/now has TPIN/)).toBeInTheDocument();
-  expect(screen.getByLabelText('TPIN', { selector: '#zra-tcc-new-tpin' })).toHaveValue('1000000109');
+  // The next form is filled in just after the TPIN appears: wait for it rather than checking at once (flaky under load)
+  await waitFor(() => expect(screen.getByLabelText('TPIN', { selector: '#zra-tcc-new-tpin' })).toHaveValue('1000000109'));
   fireEvent.submit(screen.getByRole('button', { name: 'Apply for tax clearance' }).closest('form'));
   expect(await screen.findByText('TCC-2026-0109')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Next: register as a bidder/ })).toHaveAttribute('href', '/register?pacra=120260000109&tpin=1000000109');

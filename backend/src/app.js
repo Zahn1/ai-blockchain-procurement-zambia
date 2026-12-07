@@ -22,6 +22,7 @@ import { upload, requestError } from './uploads.js';
 import { createReconciler } from './reconcile.js';
 import { wrap, paging, pageOf } from './http.js';
 import { createLive } from './live.js';
+import { METHODS, lusakaYear, nextReference } from './references.js';
 
 
 const ID = /^[A-Za-z0-9._/-]{3,64}$/;
@@ -68,9 +69,27 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
   app.use('/api', demoRoutes({ db, auth, demoMode }));
   app.use('/api', dashboardRoutes({ db, auth, ledger, officerIdentity: actors.officer }));
 
+  const entityOf = (user) => (user.entityId ? db.procuringEntity.findUnique({ where: { id: user.entityId } }) : null);
+
+  // The procurement methods, and the reference the officer's next tender would get (shown on the publish form; the
+  // number is fixed only when the tender is published, in case another officer of the same entity publishes first)
+  app.get('/api/tenders/next-reference', officer, wrap(async (req, res) => {
+    const method = String(req.query.method ?? 'ONB').toUpperCase();
+    if (!METHODS[method]) return bad(res, `Choose a procurement method: ${Object.keys(METHODS).join(', ')}.`);
+    const entity = await entityOf(req.user);
+    if (!entity) return res.status(403).json({ error: 'Your account is not linked to a procuring entity. Ask the administrator.', source: 'auth' });
+    const year = lusakaYear();
+    res.json({ reference: nextReference(await store.tenderReferences(`${entity.code}/`, `/${year}`), { code: entity.code, method, year }),
+      entity: entity.name, methods: METHODS });
+  }));
+
   // 3.5.3: publish a tender. The document goes to IPFS; its SHA-256 hash and the closing time go on the ledger.
+  // The reference is given by the system (references.js), e.g. MOH/ONB/032/2026. Scripts and tests may still give
+  // their own.
   app.post('/api/tenders', officer, upload.single('document'), wrap(async (req, res) => {
-    const { reference, title } = req.body;
+    const { title } = req.body;
+    const given = String(req.body.reference ?? '').trim();
+    const method = String(req.body.method ?? 'ONB').trim().toUpperCase();
     const estValue = Math.round(Number(req.body.estValueKwacha) * 100); // ngwee
     // The closing date and time (audit U3), or "closes in N minutes" (kept for presentation mode and scripts)
     const closingAt = req.body.closingTime ? new Date(String(req.body.closingTime))
@@ -79,27 +98,48 @@ export function createApp({ ledger, ipfs, store, keys, receiptSigner, db, auth, 
     if (!req.file) return bad(res, 'Attach the tender document.');
     const cleanTitle = String(title ?? '').trim();
     if (cleanTitle.length < 5 || cleanTitle.length > 200) return bad(res, 'The title must be 5–200 characters.');
-    if (!ID.test(reference ?? '')) return bad(res, 'Reference must be 3–64 characters: letters, digits, . _ / -');
+    if (given && !ID.test(given)) return bad(res, 'Reference must be 3–64 characters: letters, digits, . _ / -');
+    if (!given && !METHODS[method]) return bad(res, `Choose a procurement method: ${Object.keys(METHODS).join(', ')}.`);
     if (!(estValue > 0)) return bad(res, 'Estimated value must be a positive amount in kwacha.');
     if (!(ahead >= 60_000 && ahead <= 90 * 86_400_000)) return bad(res, 'Closing time must be between 1 minute and 90 days from now.');
+
+    const entity = given ? null : await entityOf(req.user);
+    if (!given && !entity) return res.status(403).json({ error: 'Your account is not linked to a procuring entity, so the tender cannot be numbered. Ask the administrator.', source: 'auth' });
+    const year = lusakaYear();
+    const taken = []; // numbers found already on the ledger (another officer published at the same moment)
+    const numbered = async () => nextReference([...await store.tenderReferences(`${entity.code}/`, `/${year}`), ...taken],
+      { code: entity.code, method, year });
+    let reference = given || await numbered();
 
     const docHash = sha256(req.file.buffer);
     const cid = await ipfs.add(req.file.buffer, req.file.originalname);
     let closingTime = closingAt.toISOString().replace(/\.\d{3}Z$/, 'Z');
-    let tx;
-    try {
-      tx = await ledger.submit(actors.officer, 'TenderContract:PublishTender',
-        reference, estValue, closingTime, JSON.stringify([docHash]), 2);
-    } catch (err) {
-      // Safe to repeat (audit C3): if an earlier attempt reached the ledger but not the database, the same document
-      // and value finish it, with the closing time already on the ledger. Anything else is a real duplicate.
+    // Safe to repeat (audit C3): if an earlier attempt reached the ledger but not the database, the same document
+    // and value finish it, with the closing time already on the ledger. Anything else is a real duplicate.
+    async function finishEarlierAttempt(err) {
       const fromLedger = err.name === 'LedgerError' || err.constructor?.name === 'LedgerError';
       const onLedger = fromLedger && !(await store.getTender(reference))
         ? await ledger.evaluate(actors.officer, 'TenderContract:ReadTender', reference).catch(() => null) : null;
       if (!(onLedger?.docHashes?.[0] === docHash && onLedger.estValue === estValue && onLedger.version === 1)) throw err;
       const [first] = await ledger.evaluate(actors.officer, 'TenderContract:GetTenderHistory', reference);
       closingTime = onLedger.closingTime;
-      tx = { txId: first.txId, block: 0 };
+      return { txId: first.txId, block: 0 };
+    }
+    let tx;
+    for (;;) {
+      try {
+        tx = await ledger.submit(actors.officer, 'TenderContract:PublishTender',
+          reference, estValue, closingTime, JSON.stringify([docHash]), 2);
+      } catch (err) {
+        // A number the system gave was taken a moment ago by another officer of the same entity: take the next one
+        if (!given && /already exists/.test(err.message) && taken.length < 5) {
+          taken.push(reference);
+          reference = await numbered();
+          continue;
+        }
+        tx = await finishEarlierAttempt(err);
+      }
+      break;
     }
 
     // Title and file name stay off-chain (ledger rule: hashes, IDs, amounts and statuses only)

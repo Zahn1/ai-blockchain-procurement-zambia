@@ -21,11 +21,16 @@ export const closesInWords = (d) => `Closes ${d.toLocaleDateString('en-GB', { we
 const defaultClosing = () => `${lusakaInput(new Date(Date.now() + 14 * 86_400_000)).slice(0, 10)}T17:00`;
 
 export default function PublishTender() {
-  const [form, setForm] = useState({ reference: '', title: '', estValueKwacha: '', closesAt: defaultClosing(), closesIn: '5', unit: 'minutes' });
+  const [form, setForm] = useState({ method: 'ONB', title: '', estValueKwacha: '', closesAt: defaultClosing(), closesIn: '5', unit: 'minutes' });
   // "Closes in N minutes" is offered only in presentation mode, for a live demonstration (audit U3)
   const [demoMode, setDemoMode] = useState(false);
   const [inMinutes, setInMinutes] = useState(false);
   useEffect(() => { api('/demo').then((d) => setDemoMode(!!d?.demoMode)).catch(() => {}); }, []);
+  // The reference is given by the system when the tender is published; this shows what it will be
+  const [next, setNext] = useState(null);
+  useEffect(() => {
+    api(`/tenders/next-reference?method=${form.method}`).then(setNext).catch(() => setNext(null));
+  }, [form.method]);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -41,7 +46,7 @@ export default function PublishTender() {
     setError('');
     setBusy(true);
     const data = new FormData();
-    data.set('reference', form.reference.trim());
+    data.set('method', form.method);
     data.set('title', form.title.trim());
     data.set('estValueKwacha', form.estValueKwacha);
     if (quick) data.set('closesInMinutes', String(minutes));
@@ -78,7 +83,7 @@ export default function PublishTender() {
         </Card>
         <div className="mt-6 flex gap-3">
           <ButtonLink to={tenderLink(done.reference)}>View tender</ButtonLink>
-          <Button variant="secondary" onClick={() => { setDone(null); setFile(null); setForm({ ...form, reference: '', title: '', estValueKwacha: '' }); }}>Publish another</Button>
+          <Button variant="secondary" onClick={() => { setDone(null); setFile(null); setForm({ ...form, title: '', estValueKwacha: '' }); api(`/tenders/next-reference?method=${form.method}`).then(setNext).catch(() => {}); }}>Publish another</Button>
         </div>
       </>
     );
@@ -92,8 +97,11 @@ export default function PublishTender() {
         <Card>
           <div className="space-y-5">
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <Field label="Tender reference" id="reference" hint="Letters, digits and . _ / - only">
-                <Input id="reference" required value={form.reference} onChange={set('reference')} placeholder="ZPPA/MOH/2026/001" className="font-mono" />
+              <Field label="Procurement method" id="method"
+                hint={next ? <>Reference: <span className="font-mono text-slate-700">{next.reference}</span>, given when you publish</> : 'The system gives the tender its reference'}>
+                <Select id="method" value={form.method} onChange={set('method')}>
+                  {Object.entries(next?.methods ?? { ONB: 'Open national bidding' }).map(([code, name]) => <option key={code} value={code}>{name} ({code})</option>)}
+                </Select>
               </Field>
               <Field label="Estimated value (K)" id="est" hint="In kwacha">
                 <Input id="est" type="number" min="0.01" step="0.01" required inputMode="decimal" value={form.estValueKwacha} onChange={set('estValueKwacha')} />

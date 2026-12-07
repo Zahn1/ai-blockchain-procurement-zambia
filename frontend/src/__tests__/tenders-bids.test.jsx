@@ -40,10 +40,14 @@ describe('officer', () => {
   });
 
   test('publishes a tender with its document, a closing date and time, and value in kwacha (audit U3)', async () => {
-    serve(OFFICER, { 'POST /tenders': [201, { reference: 'ZPPA/T/9', title: 'Desks', closingTime: future, docHash: 'cd'.repeat(32),
+    serve(OFFICER, { 'GET /tenders/next-reference?method=ONB': [200, { reference: 'TESTENT/ONB/004/2026', methods: { ONB: 'Open national bidding', RFQ: 'Request for quotations' } }],
+      'GET /tenders/next-reference?method=RFQ': [200, { reference: 'TESTENT/RFQ/004/2026', methods: { ONB: 'Open national bidding', RFQ: 'Request for quotations' } }], 'POST /tenders': [201, { reference: 'TESTENT/RFQ/004/2026', title: 'Desks', closingTime: future, docHash: 'cd'.repeat(32),
       cid: 'bafy', txId: 'ef'.repeat(32), block: 12, fileName: 'desks.pdf' }] });
     at('/tenders/new');
-    fireEvent.change(await screen.findByLabelText('Tender reference'), { target: { value: 'ZPPA/T/9' } });
+    expect(screen.queryByLabelText('Tender reference')).not.toBeInTheDocument(); // the system gives the reference
+    expect(await screen.findByText('TESTENT/ONB/004/2026')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Procurement method'), { target: { value: 'RFQ' } });
+    expect(await screen.findByText('TESTENT/RFQ/004/2026')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Estimated value (K)'), { target: { value: '1200.50' } });
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Desks' } });
     const year = new Date().getUTCFullYear() + (new Date().getUTCMonth() === 11 ? 1 : 0);
@@ -57,8 +61,10 @@ describe('officer', () => {
     fireEvent.change(screen.getByLabelText('Tender document'), { target: { files: [new File(['x'], 'desks.pdf')] } });
     submit('Publish tender');
 
-    expect(await screen.findByText('ZPPA/T/9 is published')).toBeInTheDocument();
+    expect(await screen.findByText('TESTENT/RFQ/004/2026 is published')).toBeInTheDocument();
     const sent = calls.find((c) => c.path === '/tenders' && c.method === 'POST').body;
+    expect(sent.get('method')).toBe('RFQ');
+    expect(sent.get('reference')).toBeNull();
     expect(sent.get('closingTime')).toBe(new Date(`${day}T15:00:00Z`).toISOString()); // 17:00 in Zambia
     expect(sent.get('closesInMinutes')).toBeNull();
     expect(sent.get('estValueKwacha')).toBe('1200.50');
@@ -70,7 +76,6 @@ describe('officer', () => {
       docHash: 'cd'.repeat(32), cid: 'bafy', txId: 'ef'.repeat(32), block: 12, fileName: 'desks.pdf' }] });
     at('/tenders/new');
     fireEvent.click(await screen.findByLabelText(/Presentation mode: close in a few minutes/));
-    fireEvent.change(screen.getByLabelText('Tender reference'), { target: { value: 'ZPPA/T/9' } });
     fireEvent.change(screen.getByLabelText('Estimated value (K)'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Desks' } });
     fireEvent.change(screen.getByLabelText('Closes in'), { target: { value: '2' } });
@@ -84,8 +89,7 @@ describe('officer', () => {
   test('a ledger refusal is shown as such', async () => {
     serve(OFFICER, { 'POST /tenders': [409, { error: 'tender ZPPA/T/1 already exists', source: 'ledger' }] });
     at('/tenders/new');
-    fireEvent.change(await screen.findByLabelText('Tender reference'), { target: { value: 'ZPPA/T/1' } });
-    fireEvent.change(screen.getByLabelText('Estimated value (K)'), { target: { value: '10' } });
+    fireEvent.change(await screen.findByLabelText('Estimated value (K)'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Again' } });
     fireEvent.change(screen.getByLabelText('Tender document'), { target: { files: [new File(['x'], 'a.pdf')] } });
     submit('Publish tender');

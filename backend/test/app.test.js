@@ -10,6 +10,7 @@ import { createApp } from '../src/app.js';
 import { decrypt, sha256 } from '../src/sealed.js';
 import { sign, verify } from '../src/receipt.js';
 import { db, resetDb, makeAuth, signedIn } from './helpers.js';
+import { lusakaYear, nextReference } from '../src/references.js';
 
 let officer, supplier;
 beforeEach(async () => {
@@ -36,6 +37,7 @@ function fakes() {
       const txId = `tx${block}`;
       if (fn === 'TenderContract:PublishTender') {
         const [id, estValue, closingTime, docHashes] = args;
+        if (tenders.has(id)) throw new LedgerError(`tender ${id} already exists`);
         tenders.set(id, { id, estValue, closingTime, docHashes: JSON.parse(docHashes), status: 'PUBLISHED' });
         return { result: null, txId, block };
       }
@@ -65,6 +67,7 @@ function fakes() {
     async addTender(t) { records.tenders.unshift(t); },
     async listTenders() { return records.tenders; },
     async getTender(ref) { return records.tenders.find((t) => t.reference === ref) ?? null; },
+    async tenderReferences(prefix, suffix) { return records.tenders.map((t) => t.reference).filter((r) => r.startsWith(prefix) && r.endsWith(suffix)); },
     async addBid(b) { records.bids.unshift(b); },
   };
   const keys = { async storeBidKey(id, key) { bidKeys.set(id, key); }, async deleteBidKey(id) { bidKeys.delete(id); } };
@@ -215,6 +218,56 @@ describe('3.5.4 Encrypted bid submission', () => {
     expect(noFile.status).toBe(400);
     const unknown = await submitBid(app, 'ZPPA/NOPE/1');
     expect(unknown.status).toBe(409);
+  });
+});
+
+describe('3.5.3 Tender references given by the system', () => {
+  const year = lusakaYear();
+  const auto = (app, fields = {}) => publish(app, { reference: '', ...fields });
+
+  test('numbers each entity\'s tenders in the ZPPA style, 001 upwards, across methods', async () => {
+    const { app, calls } = fakes();
+    const first = await auto(app);
+    expect(first.status).toBe(201);
+    expect(first.body.reference).toBe(`TESTENT/ONB/001/${year}`);
+    expect(calls[0].args[0]).toBe(first.body.reference); // the same reference goes on the ledger
+    expect((await auto(app)).body.reference).toBe(`TESTENT/ONB/002/${year}`);
+    expect((await auto(app, { method: 'rfq' })).body.reference).toBe(`TESTENT/RFQ/003/${year}`);
+  });
+
+  test('takes the next number when the ledger already has one (another officer published at the same moment)', async () => {
+    const { app, tenders } = fakes();
+    tenders.set(`TESTENT/ONB/001/${year}`, { id: 'taken' });
+    const res = await auto(app);
+    expect(res.status).toBe(201);
+    expect(res.body.reference).toBe(`TESTENT/ONB/002/${year}`);
+  });
+
+  test('refuses an unknown method, and an officer with no procuring entity', async () => {
+    const { app, calls } = fakes();
+    const res = await auto(app, { method: 'XYZ' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('procurement method');
+    officer = await signedIn('OFFICER', { entityId: null });
+    expect((await auto(app)).status).toBe(403);
+    expect(calls).toHaveLength(0);
+  });
+
+  test('shows the officer the reference the next tender would get, and the methods', async () => {
+    const { app } = fakes();
+    await auto(app);
+    const res = await request(app).get('/api/tenders/next-reference?method=RB').set('authorization', officer.header);
+    expect(res.status).toBe(200);
+    expect(res.body.reference).toBe(`TESTENT/RB/002/${year}`);
+    expect(res.body.methods.ONB).toBe('Open national bidding');
+    expect((await request(app).get('/api/tenders/next-reference').set('authorization', supplier.header)).status).toBe(403);
+  });
+
+  test('numbering ignores other entities and other years, and the year is Zambia\'s', () => {
+    const used = ['MOH/ONB/007/2026', 'MOH/RFQ/012/2026', 'MOH/ONB/099/2025', 'MOE/ONB/050/2026', 'ZPPA/MOH/2026/0101'];
+    expect(nextReference(used, { code: 'MOH', method: 'ONB', year: '2026' })).toBe('MOH/ONB/013/2026');
+    expect(nextReference(used, { code: 'MOH', method: 'DB', year: '2027' })).toBe('MOH/DB/001/2027');
+    expect(lusakaYear(new Date('2026-12-31T22:30:00Z'))).toBe('2027'); // 00:30 on 1 January in Lusaka
   });
 });
 
