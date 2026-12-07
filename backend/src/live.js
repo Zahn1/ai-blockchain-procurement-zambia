@@ -38,8 +38,11 @@ export function createLive({ heartbeatMs = 25_000, maxClients = 500, sessionMs =
   /** The stream itself. `staff` says whether this caller also hears staff-only changes. */
   function stream(req, res, staff) {
     if (clients.size >= maxClients) return res.status(503).json({ error: 'Too many live connections. The page will still work; refresh it to see changes.' });
-    res.status(200).set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no' }); // nginx and similar proxies must pass each message on at once
+    // The content type exactly as below (res.set would add "; charset=utf-8"): the Cloudflare Tunnel passes each
+    // message on at once only for this exact type. X-Accel-Buffering does the same for nginx.
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.set({ 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
     res.write('retry: 5000\n\n');
     const c = { res, staff };

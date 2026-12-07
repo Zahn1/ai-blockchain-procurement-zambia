@@ -25,3 +25,11 @@ describe('reading the live update stream', () => {
     expect(n).toBe(0);
   });
 });
+
+describe('noticing whether the stream gets through', () => {
+  test('anything arriving, even a keep-alive line, counts as the stream working', async () => {
+    let data = 0;
+    await readEvents(streamOf('retry: 5000\n\n', ': keep-alive\n\n'), () => {}, () => { data += 1; });
+    expect(data).toBe(2);
+  });
+});

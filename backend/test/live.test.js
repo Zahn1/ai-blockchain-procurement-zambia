@@ -75,7 +75,7 @@ describe('the streams', () => {
   test('the public stream needs no sign-in and is an event stream that proxies must not buffer', async () => {
     const got = await stream('/api/public/live');
     expect(got.status).toBe(200);
-    expect(got.headers['content-type']).toMatch(/text\/event-stream/);
+    expect(got.headers['content-type']).toBe('text/event-stream'); // exactly: the Cloudflare Tunnel streams only this
     expect(got.headers['x-accel-buffering']).toBe('no');
     expect(got.headers['cache-control']).toMatch(/no-cache/);
   });
