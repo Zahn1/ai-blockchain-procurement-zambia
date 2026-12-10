@@ -55,7 +55,7 @@ if [ "$MODE" = domain ]; then
   tunnel="${SHARE_TUNNEL:-procurement}"
   url="https://${SHARE_HOST:-procure-zm.com.de}"
   cloudflared tunnel info "$tunnel" >/dev/null 2>&1 || { echo "No Cloudflare tunnel called $tunnel. Set it up first (see the top of this script)."; exit 1; }
-  nohup cloudflared tunnel --no-autoupdate --protocol http2 run --url "$TARGET" "$tunnel" >"$LOGS/tunnel.log" 2>&1 & echo $! >"$LOGS/tunnel.pid"
+  nohup cloudflared tunnel --no-autoupdate --protocol http2 --edge-ip-version 4 run --url "$TARGET" "$tunnel" >"$LOGS/tunnel.log" 2>&1 & echo $! >"$LOGS/tunnel.pid"
   for _ in $(seq 1 45); do grep -q "Registered tunnel connection" "$LOGS/tunnel.log" && break; sleep 1; done
   grep -q "Registered tunnel connection" "$LOGS/tunnel.log" || { echo "The tunnel did not connect within 45 seconds: see logs/tunnel.log"; stop; exit 1; }
   for _ in $(seq 1 15); do curl -fs -m 10 -o /dev/null "$url/api/tenders" && break; sleep 2; done
@@ -63,7 +63,7 @@ if [ "$MODE" = domain ]; then
   printf '\nOnline.\n  Prototype:      %s\n  Public portal:  %s/public\nStop with: scripts/share.sh stop\n' "$url" "$url"
   exit 0
 fi
-nohup cloudflared tunnel --no-autoupdate --protocol http2 --url "$TARGET" >"$LOGS/tunnel.log" 2>&1 & echo $! >"$LOGS/tunnel.pid"
+nohup cloudflared tunnel --no-autoupdate --protocol http2 --edge-ip-version 4 --url "$TARGET" >"$LOGS/tunnel.log" 2>&1 & echo $! >"$LOGS/tunnel.pid"
 url=""
 for _ in $(seq 1 45); do
   url=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOGS/tunnel.log" | head -1)
